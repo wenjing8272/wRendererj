@@ -40,10 +40,12 @@ namespace RHI {
 		VmaAllocationCreateInfo allocationCreateInfo{};
 		if (properties & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
 		{
+			std::cout << "device local: " << index << '\n';
 			allocationCreateInfo.usage = VMA_MEMORY_USAGE_AUTO;
 		}
 		else
 		{
+			std::cout << "host visible: " << index << '\n';
 			allocationCreateInfo.usage = VMA_MEMORY_USAGE_AUTO;
 			allocationCreateInfo.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
 		}
@@ -67,7 +69,7 @@ namespace RHI {
 		assert(dataSize == buffer.size && buffer.alive && buffer.generation == copyBuffer.generation && "buffer has not vailde");
 		if (buffer.mapped == nullptr)
 		{
-			throw std::runtime_error("no mapped memory");
+			throw std::runtime_error("host visible buffer no mapped memory");
 		}
 		memcpy(m_buffers[copyBuffer.index].mapped, data, dataSize);
 	}

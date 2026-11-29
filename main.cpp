@@ -251,6 +251,7 @@ int main()
 			}
 			frame->commandList->endRendering(frame->image);
 			renderContext.destoryBuffer(bufferHandle);
+			renderContext.destoryBuffer(indexBufferHandle);
 			if (!renderContext.end(*frame))swapchainDirty = true;
 		}
 	}

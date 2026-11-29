@@ -33,7 +33,7 @@ namespace RHI {
         // Calling .reset() destroys the managed object immediately
         // (invokes its destructor) and nulls the pointer.
         m_pipeline.reset();
-        std::cout << "renderContext" << "\n";
+        //std::cout << "renderContext" << "\n";
         m_upload.reset();
         m_frameSync.reset();
         for (auto &commandList : m_commandLists) {

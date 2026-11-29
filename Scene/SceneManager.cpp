@@ -21,7 +21,7 @@ namespace Scene {
 			std::cout << "not scene data" << '\n';
 			return 0;
 		}
-		std::cout << "vertices bytes: " << meshes[0].vertices.size() * sizeof(Vertex) << '\n';
+		//std::cout << "vertices bytes: " << meshes[0].vertices.size() * sizeof(Vertex) << '\n';
 		return meshes[0].vertices.size() * sizeof(Vertex);
 	}
 	
@@ -32,7 +32,7 @@ namespace Scene {
 
     std::uint64_t SceneManager::getIndexSize()
     {
-		std::cout << "indices bytes: " << meshes[0].indices.size() * sizeof(std::uint32_t) << '\n';
+		//std::cout << "indices bytes: " << meshes[0].indices.size() * sizeof(std::uint32_t) << '\n';
         return meshes[0].indices.size() * sizeof(std::uint32_t);
     }
     void* SceneManager::getIndexData()
@@ -105,12 +105,13 @@ namespace Scene {
         {
         case TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE:
             return *p;
-        case TINYGLTF_COMPONENT_TYPE_SHORT:
+        case TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT:
             return *reinterpret_cast<const std::uint16_t*>(p);
         case TINYGLTF_COMPONENT_TYPE_UNSIGNED_INT:
             return *reinterpret_cast<const std::uint32_t*>(p);
         default:
-            return *reinterpret_cast<const std::uint32_t*>(p);
+			assert("failed to index data,because index format error");
+			return 0;
         }
     }
 	bool SceneManager::loadglTF(const std::string& path)
@@ -192,6 +193,7 @@ namespace Scene {
                     for(std::size_t i = 0;i < indexAcc.count;++i)
                     {
                         meshData.indices.push_back(baseVertex + readIndexData(indexAcc,indexData,i,indexStribe));
+						//std::cout << "index "<< baseVertex + i << ": " << meshData.indices.back() << '\n';
                     }
                 }
                 else

@@ -7,7 +7,7 @@ struct VSInput
 
 struct VSOutput
 {
-	float3 position;
+	float4 position:SV_Position;
 	float3 normal;
 	float2 uv;
 }
@@ -16,8 +16,8 @@ struct VSOutput
 VSOutput mainVert(VSInput input)
 {
 	VSOutput output;
-	output.position = input.inPosition,1.0f;
-	output.normal = input.inNormal,1.0f;
+	output.position = float4(input.inPosition,1.0);
+	output.normal = input.inNormal;
 	output.uv = input.inUV;
 	return output;
 }
@@ -25,6 +25,6 @@ VSOutput mainVert(VSInput input)
 [shader("fragment")]
 float4 mainFrag(VSOutput inFrag):SV_Target
 {
-	float3 n = inFrag.normal;
-	return float4(0.5 * n + 0.5,1.0);
+	float3 n = normalize(inFrag.normal);
+	return float4(1.0,0.0,1.0,1.0);
 }
