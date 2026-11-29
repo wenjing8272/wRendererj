@@ -177,6 +177,7 @@ namespace RHI {
 		pipelineCreateInfo.pRasterizationState = &rasterizationState;
 		pipelineCreateInfo.pVertexInputState = &vertexInputState;
 		pipelineCreateInfo.pViewportState = &viewportState;
+		std::cout << "shader count: " << shaderStages.size()<<'\n';
 		pipelineCreateInfo.stageCount = static_cast<std::uint32_t>(shaderStages.size());
 		pipelineCreateInfo.pStages = shaderStages.data();
 		pipelineCreateInfo.layout = pipeline.pipelineLayout;
