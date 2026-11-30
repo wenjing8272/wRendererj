@@ -40,7 +40,7 @@ if (MSVC)
 endif()
 
 # 先构建 RHI 模块,主程序链接它
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/Scene)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src/Scene)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src/RHI)
 
 # 创建自己的目标
@@ -69,39 +69,65 @@ if(NOT SLANGC_EXECUTABLE)
     message(FATAL_ERROR "failed to find slangc: please set slang executable")
 endif()
 
-function(compile_shader target output_name)
-    cmake_parse_arguments(PARSE_ARGV 2 shader "" "" "sources;entry")
-    set(out_shader_dir "${CMAKE_BINARY_DIR}/Shaders/compileShaders")   # 主程序以构建目录为工作目录
-    file(MAKE_DIRECTORY ${out_shader_dir})
+# 查找 slangc（Vulkan SDK 自带）
+find_program(SLANGC_EXECUTABLE
+    NAMES slangc
+    HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin"
+    REQUIRED)
 
-    set(entry_args "")
-    foreach(E ${shader_entry})
-        list(APPEND entry_args -entry ${E})
+function(add_slang_shaders TARGET_NAME)
+    cmake_parse_arguments(ARG "" "" "SOURCES;INCLUDE_DIRS" ${ARGN})
+    if(NOT ARG_OUTPUT_DIR)
+        set(ARG_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/Shaders")
+    endif()
+
+    set(INCLUDE_FLAGS)
+    foreach(dir IN LISTS ARG_INCLUDE_DIRS)
+        list(APPEND INCLUDE_FLAGS -I "${dir}")
     endforeach()
-    if(NOT entry_args)
-        message(FATAL_ERROR "please set entry name")
-    endif()
-    if(NOT shader_sources)
-        message(FATAL_ERROR "please set compile goal")
-    endif()
 
-    add_custom_command(
-        OUTPUT ${out_shader_dir}/${output_name}
-        COMMAND ${SLANGC_EXECUTABLE} ${shader_sources} -target spirv -profile spirv_1_4 -emit-spirv-directly -fvk-use-entrypoint-name ${entry_args} -o "${output_name}"
-        WORKING_DIRECTORY ${out_shader_dir}
-        DEPENDS ${shader_sources}
-        COMMENT "compiling ${output_name}"
-        VERBATIM
-    )
-    add_custom_target(${target} DEPENDS "${out_shader_dir}/${output_name}")
+    set(OUTPUTS)
+    foreach(src IN LISTS ARG_SOURCES)
+        get_filename_component(abs  "${src}" ABSOLUTE)
+        get_filename_component(name "${src}" NAME_WE)
+        set(spv  "${ARG_OUTPUT_DIR}/${name}.spv")
+        set(json "${ARG_OUTPUT_DIR}/${name}.reflect.json")
+        set(dep  "${ARG_OUTPUT_DIR}/${name}.d")
+
+        add_custom_command(
+            OUTPUT  "${spv}" "${json}"
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${ARG_OUTPUT_DIR}"
+            COMMAND "${SLANGC_EXECUTABLE}" "${abs}"
+                    -target spirv
+                    ${INCLUDE_FLAGS}
+                    -o "${spv}"
+                    -reflection-json "${json}"
+                    -depfile "${dep}"
+            DEPENDS "${abs}"
+            DEPFILE "${dep}"
+            COMMENT "Slang: ${src} -> ${name}.spv + reflection"
+            VERBATIM)
+
+        list(APPEND OUTPUTS "${spv}" "${json}")
+    endforeach()
+
+    add_custom_target(${TARGET_NAME} ALL DEPENDS ${OUTPUTS})
 endfunction()
-compile_shader(test_shader_compile test_shader.spv
-               sources ${test_shader}
-               entry mainVert mainFrag)
-compile_shader(tt_shader_compile tt_shader.spv
-               sources ${tt_shader}
-               entry vertMain)
-add_dependencies(${PROJECT_NAME} test_shader_compile tt_shader_compile)
+
+add_slang_shaders(Shaders
+    SOURCES Shaders/test.slang
+    INCLUDE_DIRS 
+        ${CMAKE_CURRENT_SOURCE_DIR}/Shaders
+        ${CMAKE_CURRENT_SOURCE_DIR}/Shaders/Common
+)
+
+# 编译程序前先编译 shader
+add_dependencies(${PROJECT_NAME} Shaders) 
+target_compile_definitions(${PROJECT_NAME} PRIVATE
+    SHADER_DIR="${CMAKE_CURRENT_BINARY_DIR}/Shaders"
+)
+
+
 
 # 将KTX的链接库，拷贝到.exe文件所在目录，在调用KTX的函数时，如果做在目录没有他的链接库，就会报错
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD

@@ -46,9 +46,13 @@ namespace RHI {
 		{
 #ifndef NDEBUG
 			m_device = device;
-			m_vkSetDebugUtilsObjectNameEXT = (PFN_vkSetDebugUtilsObjectNameEXT)vkGetDeviceProcAddr(device, "vkSetDebugUtilsObjectNameEXT");
+			m_vkSetDebugUtilsObjectNameEXT = reinterpret_cast<PFN_vkSetDebugUtilsObjectNameEXT>(vkGetDeviceProcAddr(device, "vkSetDebugUtilsObjectNameEXT"));
+			if (m_vkSetDebugUtilsObjectNameEXT == nullptr)
+			{
+				LOG_WARN("no use m_vkSetDebugUtilsObjectNameEXT");
+			}
 #else
-			void(device);
+			(void)device;
 #endif // !NDEBUG
 
 		}
@@ -70,8 +74,8 @@ namespace RHI {
 
 			m_vkSetDebugUtilsObjectNameEXT(m_device, &info);
 #else
-			void(handle);
-			void(debugName);
+			(void)handle;
+			(void)debugName;
 #endif // !1
 		}
 	private:

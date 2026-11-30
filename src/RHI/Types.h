@@ -3,6 +3,7 @@
 #include<cstdint>
 #include<vector>
 #include<span>
+#include<filesystem>
 
 namespace RHI {
 	//configure to create swap chain,display and window is window system provide a pointer,in vulkan,by window.h require window handle 
@@ -255,6 +256,7 @@ namespace RHI {
 		ShaderHandle fragmentShader{};
 		const char* vertexName = "vertMain";
 		const char* fragmentName = "fragMain";
+		std::filesystem::path shaderFile = "";
 		VertexBinding vertexBinding;
 		std::span<VertexAttribute> vertexAttribute;
 		PushConstantRange pushConstantRange{};
