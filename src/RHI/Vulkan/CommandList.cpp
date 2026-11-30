@@ -1,18 +1,18 @@
 #include"CommandList.h"
 #include"ResourcesPool.h"
-#include"Pipeline.h"
+#include"PipelineCache.h"
 
 #include<stdexcept>
 #include<iostream>
 
 namespace RHI {
 	CommandList::CommandList(VkDevice device, std::uint32_t graphicsQueueFamily, VkCommandBuffer commandBuffer,
-							 ResourcesPool& resources, Pipeline& pipelines):
+							 ResourcesPool& resources, PipelineCache& pipelineCaches):
 	m_device(device),
 	m_graphicsQueueFamily(graphicsQueueFamily),
 	m_commandBuffer(commandBuffer),
 	m_resources(&resources),
-	m_pipelines(&pipelines)
+	m_pipelineCache(&pipelineCaches)
 	{
 	}
 	void CommandList::begin()
@@ -50,12 +50,12 @@ namespace RHI {
 	}
 	void CommandList::bindPipeline(PipelineHandle pipelineHandle)
 	{
-		if (!m_pipelines->pipelineIsVaild(pipelineHandle))
+		if (!m_pipelineCache->pipelineIsVaild(pipelineHandle))
 		{
 			throw std::runtime_error("pipeline no vaild");
 		}
 		vkCmdBindPipeline(m_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-			m_pipelines->getPipeline(pipelineHandle));
+			m_pipelineCache->getPipeline(pipelineHandle));
 	}
 	void CommandList::setViewport(Viewport viewport)
 	{

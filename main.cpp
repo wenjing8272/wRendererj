@@ -1,4 +1,3 @@
-// wRendererj.cpp: 定义应用程序的入口点。
 //
 #include"Window/WindowManger.h"
 #include"RHI/Types.h"
@@ -151,6 +150,11 @@ void printShaderReflect(const void* data, std::size_t dataSize)
 	};
 }
 
+std::filesystem::path getShaderDir(const char* fileName)
+{
+	return std::filesystem::path(SHADER_DIR) / fileName;
+}
+
 int main()
 {
 	try {
@@ -168,7 +172,7 @@ int main()
 		initRes.appName = " wRenderj";
 		renderContext.initRenderContext(initRes, windowManger.getRequiredInstanceExtensions());
 
-		auto shaderCode = readFile("Shaders/compileShaders/test_shader.spv");
+		auto shaderCode = readFile(getShaderDir("test.spv"));
 
 		//printSpvReflectResult(shaderCode);
 
@@ -184,6 +188,7 @@ int main()
 			.fragmentShader = testShaderHandle,
 			.vertexName = "mainVert",
 			.fragmentName = "mainFrag",
+			.shaderFile = getShaderDir("test"),
 			.vertexBinding = manager.getVertexBinding(),
 			.vertexAttribute = vertexAttribute,
 			.pushConstantRange = {.offset = 0,.size = 0},
@@ -196,6 +201,8 @@ int main()
 			.debugName = "testPipeline"
 		};
 		auto testPipelinHandle = renderContext.createGraphicsPipeline(test);
+		
+		auto pipelineHandle = renderContext.createGraphicsPipeline(test, getShaderDir("test.spv"));
 
 		while (!windowManger.windowShouldClose())
 		{

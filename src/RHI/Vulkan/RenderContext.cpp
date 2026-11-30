@@ -3,7 +3,7 @@
 #include "Swapchain.h"
 #include "Common.hpp"
 #include "FrameSync.h"
-#include "Pipeline.h"
+#include "PipelineCache.h"
 #include "RenderContext.h"
 #include "ResourcesPool.h"
 #include "Upload.h"
@@ -32,7 +32,7 @@ namespace RHI {
         // Destroy all child objects before the Device is released.
         // Calling .reset() destroys the managed object immediately
         // (invokes its destructor) and nulls the pointer.
-        m_pipeline.reset();
+        m_pipelineCache.reset();
         //std::cout << "renderContext" << "\n";
         m_upload.reset();
         m_frameSync.reset();
@@ -75,7 +75,7 @@ namespace RHI {
         m_upload = std::make_unique<Upload>(m_device->get(), m_device->transfer().pool,
                                             m_device->transfer().handle);                        
 
-        m_pipeline = std::make_unique<Pipeline>(m_device->get());
+        m_pipelineCache = std::make_unique<PipelineCache>(m_device->get());
 
         /*CommandList resolves PipelineHandle/BufferHandle internally, so it must be
         created after ResourcesPool and Pipeline.                                   
@@ -99,7 +99,7 @@ namespace RHI {
         m_commandLists.resize(MAX_FRAMES_IN_FLIGHT);
         for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
           m_commandLists[i] = std::make_unique<CommandList>(m_device->get(), m_device->graphics().family,
-                                                            buffers[i], *m_resourcesPool, *m_pipeline);
+                                                            buffers[i], *m_resourcesPool, *m_pipelineCache);
         }
     }
 
@@ -139,13 +139,17 @@ namespace RHI {
     }
     
     ShaderHandle RenderContext::createShader(const std::vector<std::uint32_t> &shaderCode) {
-        return m_pipeline->createShader(shaderCode);
+        return m_pipelineCache->createShader(shaderCode);
     }
 
     PipelineHandle RenderContext::createGraphicsPipeline(const GraphicsPipeline &pipelineRes) {
         // If recreate swapchain,cause format of swapchain change,pipeline need to recreate
-        return m_pipeline->createGraphicsPipeline(pipelineRes,
+        return m_pipelineCache->createGraphicsPipeline(pipelineRes,
                                                   m_swapchain->format());
+    }
+    PipelineHandle RenderContext::createGraphicsPipeline(const GraphicsPipeline& pipelineRes, std::filesystem::path shaderFile)
+    {
+        return m_pipelineCache->createGraphicsPipeline(pipelineRes, shaderFile);
     }
     // Return null means the swapchain is out of date, need to recreate swapchain
     std::optional<Frame> RenderContext::begin() {

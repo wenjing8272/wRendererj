@@ -8,7 +8,7 @@
 namespace RHI {
 	class ResourcesPool;
 
-	class Pipeline;
+	class PipelineCache;
 
 	// 单个 VkCommandBuffer 的录制接口。
 	// 生命周期由 RenderContext 按 frame-in-flight 槽位持有，这里只做录制和句柄解析。
@@ -16,7 +16,7 @@ namespace RHI {
 	{
 	public:
 		CommandList(VkDevice device, std::uint32_t graphicsQueueFamily, VkCommandBuffer commandBuffer,
-					ResourcesPool& resources, Pipeline& pipelines);
+					ResourcesPool& resources, PipelineCache& pipelineCache);
 		CommandList(const CommandList& otherCommandList) = delete;
 		CommandList& operator=(const CommandList& otherCommandList) = delete;
 		CommandList(CommandList&& otherCommandList) = delete;
@@ -40,6 +40,6 @@ namespace RHI {
 
 		VkCommandBuffer m_commandBuffer{ VK_NULL_HANDLE };
 		ResourcesPool* m_resources{ nullptr };
-		Pipeline* m_pipelines{ nullptr };
+		PipelineCache* m_pipelineCache{ nullptr };
 	};
 }

@@ -1,15 +1,20 @@
-#include"Pipeline.h"
+#include"PipelineCache.h"
 #include"Common.hpp"
 #include<spirv_reflect.h>
+#include<slang/slang.h>
+#include<nlohmann/json.hpp>
 
-#include<stdexcept>
+#include<cassert>
 #include<iostream>
+#include<fstream>
 
 namespace RHI {
-	Pipeline::Pipeline(VkDevice device):m_device(device)
+	using json = nlohmann::json;
+
+	PipelineCache::PipelineCache(VkDevice device):m_device(device)
 	{
 	}
-	Pipeline::~Pipeline()
+	PipelineCache::~PipelineCache()
 	{
 		for (auto& shader : m_shaders)
 		{
@@ -24,7 +29,7 @@ namespace RHI {
 			vkDestroyPipelineLayout(m_device, pipeline.pipelineLayout, nullptr);
 		}
 	}
-	ShaderHandle Pipeline::createShader(const std::vector<std::uint32_t>& shaderCode)
+	ShaderHandle PipelineCache::createShader(const std::vector<std::uint32_t>& shaderCode)
 	{
 		const auto shaderIndex = acquireIndex(m_shaders);
 		auto& shader = m_shaders[shaderIndex];
@@ -39,7 +44,7 @@ namespace RHI {
 		}
 		return { shaderIndex,shader.generation };
 	}
-	PipelineHandle Pipeline::createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline,VkFormat format)
+	PipelineHandle PipelineCache::createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline,VkFormat format)
 	{
 		if (graphicsPipeline.fragmentShader.index >= m_shaders.size() ||
 			graphicsPipeline.fragmentShader.generation != m_shaders[graphicsPipeline.fragmentShader.index].generation ||
@@ -192,11 +197,61 @@ namespace RHI {
 		DebugName::set(pipeline.pipeline, graphicsPipeline.debugName);
 		return { pipelineIndex,pipeline.generation };
 	}
-	VkPipeline Pipeline::getPipeline(PipelineHandle pipelineHandle)
+	const std::vector<std::uint32_t> readShader(const std::filesystem::path& shaderFile)
+	{
+		std::ifstream file(shaderFile, std::ios::ate | std::ios::binary);
+		if (!file.is_open())
+		{
+			std::cout << "current work directory: " << std::filesystem::current_path() << '\n';
+			throw std::runtime_error("failed to open shader file");
+		}
+
+		const std::streampos end = file.tellg();
+		const auto size = static_cast<std::size_t>(end);
+		assert(size % 4 == 0 && "shader file destory");
+		std::vector<std::uint32_t>code(size / 4);
+
+		file.seekg(0, std::ios::beg);
+		assert(file.read(reinterpret_cast<char*>(code.data()), static_cast<std::streamsize>(size)) && "failed to read shader file");
+
+		return code;
+	}
+	PipelineHandle PipelineCache::createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline, std::filesystem::path shaderFile)
+	{
+		//std::cout << "current directory: " << std::filesystem::current_path() << '\n';
+
+		//read shader code
+		std::filesystem::path shaderPath = graphicsPipeline.shaderFile;
+		shaderPath += ".spv";
+		auto shaderData = readShader(shaderPath);
+
+		//read shader reflect info
+		std::filesystem::path shaderReflectPath = graphicsPipeline.shaderFile;
+		shaderReflectPath += ".reflect.json";
+		std::ifstream file(shaderReflectPath);
+		//std::cout << "shader path: " << shaderPath << '\n';
+		assert(file.is_open());
+
+		json root = json::parse(file);
+		const json& entryPoints = root.at("entryPoints");
+
+		if (entryPoints.empty())std::cout << "shader reflect json is empty" << '\n';
+
+		for (const json& i : entryPoints)
+		{
+			std::string name = i.at("name").get<std::string>();
+			std::cout << "name: " << name << '\n';
+			std::string stage = i.at("stage").get<std::string>();
+			std::cout << "stage: " << stage << '\n';
+		}
+
+		return {};
+	}
+	VkPipeline PipelineCache::getPipeline(PipelineHandle pipelineHandle)
 	{
 		return m_pipelines[pipelineHandle.index].pipeline;
 	}
-	bool Pipeline::pipelineIsVaild(PipelineHandle pipelineHandle)
+	bool PipelineCache::pipelineIsVaild(PipelineHandle pipelineHandle)
 	{
 		if (pipelineHandle.index >= m_pipelines.size())return false;
 		return m_pipelines[pipelineHandle.index].alive && m_pipelines[pipelineHandle.index].generation == pipelineHandle.generation;

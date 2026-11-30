@@ -1,6 +1,6 @@
 #pragma once
 #include"RenderConfig.h"
-#include"../Types.h"
+#include"Types.h"
 #include<VkBootstrap.h>
 #include<vulkan/vulkan.h>
 #include<vk_mem_alloc.h>
@@ -24,7 +24,7 @@ namespace RHI {
 
 	class Upload;
 
-	class Pipeline;
+	class PipelineCache;
 
 	class DeferedDeleter;
 
@@ -43,6 +43,7 @@ namespace RHI {
 
 		BufferHandle createBuffer(std::uint64_t size,BufferUsage bufferUsage,MemoryProperty memoryProperty);
 		PipelineHandle createGraphicsPipeline(const GraphicsPipeline& pipelineRes);
+		PipelineHandle createGraphicsPipeline(const GraphicsPipeline& pipelineRes, std::filesystem::path shaderFile);
 		void createImage();
 
 		void destoryBuffer(BufferHandle bufferHandle);
@@ -72,6 +73,6 @@ namespace RHI {
 
 		std::unique_ptr<Upload> m_upload{ nullptr };
 
-		std::unique_ptr<Pipeline>m_pipeline{ nullptr };
+		std::unique_ptr<PipelineCache>m_pipelineCache{ nullptr };
 	};
 }
