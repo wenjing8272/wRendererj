@@ -91,24 +91,22 @@ function(add_slang_shaders TARGET_NAME)
         get_filename_component(abs  "${src}" ABSOLUTE)
         get_filename_component(name "${src}" NAME_WE)
         set(spv  "${ARG_OUTPUT_DIR}/${name}.spv")
-        set(json "${ARG_OUTPUT_DIR}/${name}.reflect.json")
         set(dep  "${ARG_OUTPUT_DIR}/${name}.d")
 
         add_custom_command(
-            OUTPUT  "${spv}" "${json}"
+            OUTPUT  "${spv}" 
             COMMAND "${CMAKE_COMMAND}" -E make_directory "${ARG_OUTPUT_DIR}"
             COMMAND "${SLANGC_EXECUTABLE}" "${abs}"
                     -target spirv
                     ${INCLUDE_FLAGS}
                     -o "${spv}"
-                    -reflection-json "${json}"
                     -depfile "${dep}"
             DEPENDS "${abs}"
             DEPFILE "${dep}"
             COMMENT "Slang: ${src} -> ${name}.spv + reflection"
             VERBATIM)
 
-        list(APPEND OUTPUTS "${spv}" "${json}")
+        list(APPEND OUTPUTS "${spv}")
     endforeach()
 
     add_custom_target(${TARGET_NAME} ALL DEPENDS ${OUTPUTS})
@@ -121,13 +119,25 @@ add_slang_shaders(Shaders
         ${CMAKE_CURRENT_SOURCE_DIR}/Shaders/Common
 )
 
+add_custom_command(
+    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/Shaders/Common.json
+
+    COMMAND "${SLANGC_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/Shaders/Common/Common.slang"
+            -target spirv
+            -skip-codegen
+            -reflection-json "${CMAKE_CURRENT_BINARY_DIR}/Shaders/Common.json"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Shaders/Common/Common.slang"
+    DEPFILE ${CMAKE_CURRENT_BINARY_DIR}/Shaders/Common.d
+    COMMENT "Generating shader reflection data"
+    VERBATIM
+)
+add_custom_target(ShadersReflection DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/Shaders/Common.json)
+
 # 编译程序前先编译 shader
-add_dependencies(${PROJECT_NAME} Shaders) 
+add_dependencies(${PROJECT_NAME} Shaders ShadersReflection) 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
     SHADER_DIR="${CMAKE_CURRENT_BINARY_DIR}/Shaders"
 )
-
-
 
 # 将KTX的链接库，拷贝到.exe文件所在目录，在调用KTX的函数时，如果做在目录没有他的链接库，就会报错
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD

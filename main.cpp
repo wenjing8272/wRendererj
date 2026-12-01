@@ -13,6 +13,7 @@
 #include<string>
 #include<unordered_map>
 #include<thread>
+#include<crtdbg.h>
 
 std::vector<std::uint32_t> readFile(std::filesystem::path shaderPath)
 {
@@ -157,6 +158,7 @@ std::filesystem::path getShaderDir(const char* fileName)
 
 int main()
 {
+	//_CrtSetBreakAlloc(1800696);
 	try {
 		Scene::SceneManager manager{};
 		manager.loadglTF("Asset/DamagedHelmet/DamagedHelmet.gltf");
@@ -174,35 +176,25 @@ int main()
 
 		auto shaderCode = readFile(getShaderDir("test.spv"));
 
-		//printSpvReflectResult(shaderCode);
-
-		//printShaderReflect(shaderCode.data(), shaderCode.size() * sizeof(std::uint32_t));
-
-		auto testShaderHandle = renderContext.createShader(shaderCode);
-
-		auto vertexAttribute = manager.getVertexAttribute();
 		std::vector<RHI::DynamicState> dynamics = { RHI::DynamicState::Viewport,RHI::DynamicState::Scissor };
 
 		RHI::GraphicsPipeline test{
-			.vertexShader = testShaderHandle,
-			.fragmentShader = testShaderHandle,
 			.vertexName = "mainVert",
 			.fragmentName = "mainFrag",
 			.shaderFile = getShaderDir("test"),
 			.vertexBinding = manager.getVertexBinding(),
-			.vertexAttribute = vertexAttribute,
+			.vertexAttribute = manager.getVertexAttribute(),
 			.pushConstantRange = {.offset = 0,.size = 0},
 			.primitiveTopology = RHI::PrimitiveTopology::TriangleList,
 			.rasterizer = {.polygonMode = RHI::PolygonMode::Fill,.cullMode = RHI::CullMode::None,.frontFace = RHI::FrontFace::Clockwise},
 			.depthBaisEnable = false,
 			.sampleCount = RHI::SampleCount::e1,
-			.blendEnable = false,
 			.dynamicStates = dynamics,
 			.debugName = "testPipeline"
 		};
-		auto testPipelinHandle = renderContext.createGraphicsPipeline(test);
+		//auto testPipelinHandle = renderContext.createGraphicsPipeline(test);
 		
-		auto pipelineHandle = renderContext.createGraphicsPipeline(test, getShaderDir("test.spv"));
+		auto pipelineHandle = renderContext.createGraphicsPipeline(test);
 
 		while (!windowManger.windowShouldClose())
 		{
@@ -243,7 +235,7 @@ int main()
 				continue;
 			}
 			frame->commandList->beginRendering(frame->image, frame->imageView, frame->area);
-			frame->commandList->bindPipeline(testPipelinHandle);
+			frame->commandList->bindPipeline(pipelineHandle);
 			frame->commandList->setViewport({ .x = 0.0f,.y = 0.0f,.width = static_cast<float>(frame->area.extent.width),.height = static_cast<float>(frame->area.extent.height),.minDepth = 0.0f,.maxDepth = 1.0f });
 			frame->commandList->setScissor({ .offset = {0,0},.extent = frame->area.extent });
 			frame->commandList->bindVertexBuffer(bufferHandle);

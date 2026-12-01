@@ -13,14 +13,16 @@ namespace RHI {
 
 	PipelineCache::PipelineCache(VkDevice device):m_device(device)
 	{
+		createPipelineLayout();
+	}
+	void PipelineCache::createPipelineLayout()
+	{
+		VkPipelineLayoutCreateInfo pipelineLayoutInfo{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
+		assert(vkCreatePipelineLayout(m_device, &pipelineLayoutInfo, nullptr, &m_pipelineLayout) == VK_SUCCESS);
+		DebugName::set(m_pipelineLayout, "pipeline layout");
 	}
 	PipelineCache::~PipelineCache()
 	{
-		for (auto& shader : m_shaders)
-		{
-			shader.alive = false;
-			vkDestroyShaderModule(m_device, shader.shaderModule,nullptr);
-		}
 		for (auto& pipeline : m_pipelines)
 		{
 			std::cout << "pipeline" << "\n";
@@ -28,176 +30,12 @@ namespace RHI {
 			vkDestroyPipeline(m_device, pipeline.pipeline, nullptr);
 			vkDestroyPipelineLayout(m_device, pipeline.pipelineLayout, nullptr);
 		}
+		if (m_pipelineLayout != VK_NULL_HANDLE)
+		{
+			vkDestroyPipelineLayout(m_device, m_pipelineLayout, nullptr);
+		}
 	}
-	ShaderHandle PipelineCache::createShader(const std::vector<std::uint32_t>& shaderCode)
-	{
-		const auto shaderIndex = acquireIndex(m_shaders);
-		auto& shader = m_shaders[shaderIndex];
-		VkShaderModuleCreateInfo shaderInfo{};
-		shaderInfo.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
-		shaderInfo.codeSize = static_cast<std::uint32_t>(4 * shaderCode.size());
-		shaderInfo.pCode = shaderCode.data();
-
-		if (vkCreateShaderModule(m_device, &shaderInfo, nullptr, &shader.shaderModule) != VK_SUCCESS)
-		{
-			throw std::runtime_error("failed to create shader module");
-		}
-		return { shaderIndex,shader.generation };
-	}
-	PipelineHandle PipelineCache::createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline,VkFormat format)
-	{
-		if (graphicsPipeline.fragmentShader.index >= m_shaders.size() ||
-			graphicsPipeline.fragmentShader.generation != m_shaders[graphicsPipeline.fragmentShader.index].generation ||
-			!m_shaders[graphicsPipeline.fragmentShader.index].alive)
-		{
-			throw std::runtime_error("fragment shader no has");
-		}
-		if (graphicsPipeline.vertexShader.index >= m_shaders.size() ||
-			graphicsPipeline.vertexShader.generation != m_shaders[graphicsPipeline.vertexShader.index].generation ||
-			!m_shaders[graphicsPipeline.vertexShader.index].alive)
-		{
-			throw std::runtime_error("vertex shader no has");
-		}
-		const auto pipelineIndex = acquireIndex(m_pipelines);
-		auto& pipeline = m_pipelines[pipelineIndex];
-
-		VkPipelineShaderStageCreateInfo vertexShaderInfo{};
-		vertexShaderInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-		vertexShaderInfo.stage = VK_SHADER_STAGE_VERTEX_BIT;
-		vertexShaderInfo.pName = graphicsPipeline.vertexName;
-		vertexShaderInfo.module = m_shaders[graphicsPipeline.vertexShader.index].shaderModule;
-
-		VkPipelineShaderStageCreateInfo fragmentShaderInfo{};
-		fragmentShaderInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-		fragmentShaderInfo.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-		fragmentShaderInfo.pName = graphicsPipeline.fragmentName;
-		fragmentShaderInfo.module = m_shaders[graphicsPipeline.fragmentShader.index].shaderModule;
-
-		std::vector<VkPipelineShaderStageCreateInfo> shaderStages = { vertexShaderInfo,fragmentShaderInfo };
-
-		std::vector<VkVertexInputBindingDescription> bindingDescriptions;
-
-
-		if (!graphicsPipeline.vertexBinding.isVaild())
-		{
-			std::cout << graphicsPipeline.vertexBinding.binding << "\n";
-			std::cout << graphicsPipeline.vertexBinding.stride << "\n";
-			throw std::runtime_error("vertex binding no vaild");
-		}
-		auto& bindingDescription = bindingDescriptions.emplace_back();
-		bindingDescription.binding = graphicsPipeline.vertexBinding.binding;
-		bindingDescription.stride = graphicsPipeline.vertexBinding.stride;
-		if (graphicsPipeline.vertexBinding.isPerInstance)
-		{
-			bindingDescription.inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
-		}
-		else
-		{
-			bindingDescription.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
-		}
-
-		std::vector<VkVertexInputAttributeDescription> attributeDescriptions;
-		for (const auto& i : graphicsPipeline.vertexAttribute)
-		{
-			if (!i.isVaild())throw std::runtime_error("vertex attribute no vaild");
-			auto& attributeDescription = attributeDescriptions.emplace_back();
-			std::cout << "location: " << i.location << '\n';
-			attributeDescription.binding = i.binding;
-			attributeDescription.location = i.location;
-			attributeDescription.offset = i.offset;
-			attributeDescription.format = userToVK(i.format);
-		}
-
-		VkPipelineVertexInputStateCreateInfo vertexInputState{};
-		vertexInputState.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO;
-		vertexInputState.vertexBindingDescriptionCount = static_cast<std::uint32_t>(bindingDescriptions.size());
-		vertexInputState.pVertexBindingDescriptions = bindingDescriptions.data();
-		vertexInputState.vertexAttributeDescriptionCount = static_cast<std::uint32_t>(attributeDescriptions.size());
-		vertexInputState.pVertexAttributeDescriptions = attributeDescriptions.data();
-
-		VkPipelineInputAssemblyStateCreateInfo assemblyState{};
-		assemblyState.sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO;
-		assemblyState.topology = userToVK(graphicsPipeline.primitiveTopology);
-
-		VkPipelineViewportStateCreateInfo viewportState{};
-		viewportState.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
-		viewportState.viewportCount = 1;
-		viewportState.scissorCount = 1;
-		std::vector<VkDynamicState> dynamics;
-		for (const auto& i : graphicsPipeline.dynamicStates)
-		{
-			auto& dynamic = dynamics.emplace_back();
-			dynamic = userToVK(i);
-		}
-		VkPipelineDynamicStateCreateInfo dynamicState{};
-		dynamicState.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
-		dynamicState.dynamicStateCount = static_cast<std::uint32_t>(dynamics.size());
-		dynamicState.pDynamicStates = dynamics.data();
-
-		VkPipelineRasterizationStateCreateInfo rasterizationState{};
-		rasterizationState.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-		rasterizationState.depthClampEnable = VK_FALSE;
-		rasterizationState.rasterizerDiscardEnable = VK_FALSE;
-		rasterizationState.cullMode = userToVK(graphicsPipeline.rasterizer.cullMode);
-		rasterizationState.frontFace = userToVK(graphicsPipeline.rasterizer.frontFace);
-		rasterizationState.depthBiasEnable = userBoolToVK(graphicsPipeline.depthBaisEnable);
-		rasterizationState.lineWidth = 1.0f;
-
-		VkPipelineMultisampleStateCreateInfo multisampleState{};
-		multisampleState.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-		multisampleState.rasterizationSamples = userToVK(graphicsPipeline.sampleCount);
-		multisampleState.sampleShadingEnable = VK_FALSE;
-
-		VkPipelineColorBlendAttachmentState attachmentState{};
-		attachmentState.blendEnable = userBoolToVK(graphicsPipeline.blendEnable);
-		attachmentState.colorWriteMask = VK_COLOR_COMPONENT_R_BIT |
-										 VK_COLOR_COMPONENT_G_BIT |
-										 VK_COLOR_COMPONENT_B_BIT |
-										 VK_COLOR_COMPONENT_A_BIT;
-		VkPipelineColorBlendStateCreateInfo blendState{};
-		blendState.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-		blendState.logicOpEnable = VK_FALSE;
-		blendState.logicOp = VK_LOGIC_OP_COPY;
-		blendState.attachmentCount = 1;
-		blendState.pAttachments = &attachmentState;
-
-		VkPipelineLayoutCreateInfo layoutInfo{};
-		layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-
-		if (vkCreatePipelineLayout(m_device, &layoutInfo, nullptr, &pipeline.pipelineLayout) != VK_SUCCESS)
-		{
-			throw std::runtime_error("failed create pipeline layout");
-		}
-		VkPipelineRenderingCreateInfo renderingInfo{};
-		renderingInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
-		renderingInfo.colorAttachmentCount = 1;
-		renderingInfo.pColorAttachmentFormats = &format;
-
-		VkGraphicsPipelineCreateInfo pipelineCreateInfo{};
-		pipelineCreateInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-		pipelineCreateInfo.pColorBlendState = &blendState;
-		pipelineCreateInfo.pDynamicState = &dynamicState;
-		pipelineCreateInfo.pInputAssemblyState = &assemblyState;
-		pipelineCreateInfo.pMultisampleState = &multisampleState;
-		pipelineCreateInfo.pRasterizationState = &rasterizationState;
-		pipelineCreateInfo.pVertexInputState = &vertexInputState;
-		pipelineCreateInfo.pViewportState = &viewportState;
-		std::cout << "shader count: " << shaderStages.size()<<'\n';
-		pipelineCreateInfo.stageCount = static_cast<std::uint32_t>(shaderStages.size());
-		pipelineCreateInfo.pStages = shaderStages.data();
-		pipelineCreateInfo.layout = pipeline.pipelineLayout;
-		pipelineCreateInfo.renderPass = nullptr;
-		pipelineCreateInfo.pNext = &renderingInfo;
-
-		if (vkCreateGraphicsPipelines(m_device, {}, 1, &pipelineCreateInfo, nullptr, &pipeline.pipeline) != VK_SUCCESS)
-		{
-			throw std::runtime_error("failed to create graphics pipeline");
-		}
-		DebugName::set(pipeline.pipelineLayout, graphicsPipeline.debugName);
-		DebugName::set(pipeline.pipeline, graphicsPipeline.debugName);
-		return { pipelineIndex,pipeline.generation };
-	}
-	const std::vector<std::uint32_t> readShader(const std::filesystem::path& shaderFile)
+	const std::vector<std::uint32_t> PipelineCache::readShader(const std::filesystem::path& shaderFile)
 	{
 		std::ifstream file(shaderFile, std::ios::ate | std::ios::binary);
 		if (!file.is_open())
@@ -216,36 +54,183 @@ namespace RHI {
 
 		return code;
 	}
-	PipelineHandle PipelineCache::createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline, std::filesystem::path shaderFile)
+	PipelineHandle PipelineCache::createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline)
 	{
 		//std::cout << "current directory: " << std::filesystem::current_path() << '\n';
 
 		//read shader code
+
 		std::filesystem::path shaderPath = graphicsPipeline.shaderFile;
 		shaderPath += ".spv";
 		auto shaderData = readShader(shaderPath);
+		
+		VkShaderModuleCreateInfo shaderCreateInfo = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
+		shaderCreateInfo.codeSize = shaderData.size() * sizeof(std::uint32_t);
+		shaderCreateInfo.pCode = shaderData.data();
 
-		//read shader reflect info
-		std::filesystem::path shaderReflectPath = graphicsPipeline.shaderFile;
-		shaderReflectPath += ".reflect.json";
-		std::ifstream file(shaderReflectPath);
-		//std::cout << "shader path: " << shaderPath << '\n';
-		assert(file.is_open());
+		VkShaderModule shaderModule;
+		assert(vkCreateShaderModule(m_device, &shaderCreateInfo, nullptr, &shaderModule) == VK_SUCCESS);
 
-		json root = json::parse(file);
-		const json& entryPoints = root.at("entryPoints");
+		VkPipelineShaderStageCreateInfo vertexShaderInfo{ VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO };
+		vertexShaderInfo.stage = VK_SHADER_STAGE_VERTEX_BIT;
+		vertexShaderInfo.module = shaderModule;
+		vertexShaderInfo.pName = graphicsPipeline.vertexName;
 
-		if (entryPoints.empty())std::cout << "shader reflect json is empty" << '\n';
+		VkPipelineShaderStageCreateInfo fragmentShaderInfo{ VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO };
+		fragmentShaderInfo.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+		fragmentShaderInfo.module = shaderModule;
+		fragmentShaderInfo.pName = graphicsPipeline.fragmentName;
 
-		for (const json& i : entryPoints)
+		std::vector<VkPipelineShaderStageCreateInfo> shaderStages{vertexShaderInfo, fragmentShaderInfo};
+
+		////read shader reflect info
+		//std::filesystem::path shaderReflectPath = graphicsPipeline.shaderFile;
+		//shaderReflectPath += ".reflect.json";
+		//std::ifstream file(shaderReflectPath);
+		////std::cout << "shader path: " << shaderPath << '\n';
+		//assert(file.is_open());
+
+		//json root = json::parse(file);
+		//const json& entryPoints = root.at("entryPoints");
+
+		//if (entryPoints.empty())std::cout << "shader reflect json is empty" << '\n';
+
+		std::uint32_t index = acquireIndex(m_pipelines);
+		auto& pipeline = m_pipelines[index];
+
+		//for (const json& i : entryPoints)
+		//{
+		//	VkPipelineShaderStageCreateInfo info{ VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO };
+		//	std::string name = i.at("name").get<std::string>();
+		//	std::cout << "name: " << name << '\n';
+		//	std::string stage = i.at("stage").get<std::string>();
+
+		//	pipeline.shaderName.emplace_back(stage,name);
+
+		//	info.module = shaderModule;
+		//	info.pName = pipeline.shaderName.back().second.c_str();
+
+		//	if (stage == "vertex")
+		//	{
+		//		info.stage = VK_SHADER_STAGE_VERTEX_BIT;
+		//	}
+		//	else if (stage == "fragment")
+		//	{
+		//		info.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+		//	}
+		//	else
+		//	{
+		//		throw std::runtime_error("shader stage no support");
+		//	}
+		//	shaderStages.push_back(info);
+		//}
+
+		std::vector<VkVertexInputAttributeDescription> attributeDescriptions;
+		for (const auto& i : graphicsPipeline.vertexAttribute)
 		{
-			std::string name = i.at("name").get<std::string>();
-			std::cout << "name: " << name << '\n';
-			std::string stage = i.at("stage").get<std::string>();
-			std::cout << "stage: " << stage << '\n';
+			if (!i.isVaild())
+			{
+				throw std::runtime_error("vertex attribute no vaild");
+			}
+			auto& attributeDescription = attributeDescriptions.emplace_back();
+			attributeDescription.location = i.location;
+			attributeDescription.binding = i.binding;
+			attributeDescription.format = userToVK(i.format);
+			attributeDescription.offset = i.offset;
 		}
 
-		return {};
+		std::vector<VkVertexInputBindingDescription> bindingDescriptions;
+		for (const auto& i : graphicsPipeline.vertexBinding)
+		{
+			if (!i.isVaild())
+			{
+				throw std::runtime_error("vertex binding no vaild");
+			}
+			auto& bindingDescription = bindingDescriptions.emplace_back();
+			bindingDescription.binding = i.binding;
+			bindingDescription.stride = i.stride;
+			if (i.isPerInstance)
+			{
+				bindingDescription.inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
+			}
+			else
+			{
+				bindingDescription.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
+			}
+		}
+
+		VkPipelineVertexInputStateCreateInfo vertexInputState{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};
+		vertexInputState.vertexAttributeDescriptionCount = static_cast<uint32_t>(attributeDescriptions.size());
+		vertexInputState.pVertexAttributeDescriptions = attributeDescriptions.data();
+		vertexInputState.vertexBindingDescriptionCount = static_cast<uint32_t>(bindingDescriptions.size());
+		vertexInputState.pVertexBindingDescriptions = bindingDescriptions.data();
+
+		VkPipelineInputAssemblyStateCreateInfo assemblyState{ VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO };
+		assemblyState.topology = userToVK(graphicsPipeline.primitiveTopology);
+
+		VkPipelineViewportStateCreateInfo viewportState{ VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO };
+		viewportState.scissorCount = 1;
+		viewportState.viewportCount = 1;
+
+		std::vector<VkDynamicState> dynamicStates{ VK_DYNAMIC_STATE_VIEWPORT,VK_DYNAMIC_STATE_SCISSOR };
+		VkPipelineDynamicStateCreateInfo dynamicState{ VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO };
+		dynamicState.dynamicStateCount = static_cast<uint32_t>(dynamicStates.size());
+		dynamicState.pDynamicStates = dynamicStates.data();
+
+		VkPipelineRasterizationStateCreateInfo rasterizationState{};
+		rasterizationState.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
+		rasterizationState.depthClampEnable = VK_FALSE;
+		rasterizationState.rasterizerDiscardEnable = VK_FALSE;
+		rasterizationState.cullMode = userToVK(graphicsPipeline.rasterizer.cullMode);
+		rasterizationState.frontFace = userToVK(graphicsPipeline.rasterizer.frontFace);
+		rasterizationState.depthBiasEnable = userBoolToVK(graphicsPipeline.depthBaisEnable);
+		rasterizationState.lineWidth = 1.0f;
+
+		VkPipelineMultisampleStateCreateInfo multisampleState{ VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
+		multisampleState.rasterizationSamples = userToVK(graphicsPipeline.sampleCount);
+
+		VkPipelineColorBlendAttachmentState attachmentState{};
+		attachmentState.blendEnable = userBoolToVK(graphicsPipeline.colorAttachment.blendEnable);
+		attachmentState.colorWriteMask = VK_COLOR_COMPONENT_R_BIT |
+			VK_COLOR_COMPONENT_G_BIT |
+			VK_COLOR_COMPONENT_B_BIT |
+			VK_COLOR_COMPONENT_A_BIT;
+		VkPipelineColorBlendStateCreateInfo blendState{};
+		blendState.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
+		blendState.logicOpEnable = VK_FALSE;
+		blendState.logicOp = VK_LOGIC_OP_COPY;
+		blendState.attachmentCount = 1;
+		blendState.pAttachments = &attachmentState;
+		VkFormat colorFormat = userToVK(graphicsPipeline.colorAttachment.format);
+		VkPipelineRenderingCreateInfo renderingInfo{};
+		renderingInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+		renderingInfo.colorAttachmentCount = 1;
+		renderingInfo.pColorAttachmentFormats = &colorFormat;
+
+		VkGraphicsPipelineCreateInfo pipelineCreateInfo{};
+		pipelineCreateInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
+		pipelineCreateInfo.pColorBlendState = &blendState;
+		pipelineCreateInfo.pDynamicState = &dynamicState;
+		pipelineCreateInfo.pInputAssemblyState = &assemblyState;
+		pipelineCreateInfo.pMultisampleState = &multisampleState;
+		pipelineCreateInfo.pRasterizationState = &rasterizationState;
+		pipelineCreateInfo.pVertexInputState = &vertexInputState;
+		pipelineCreateInfo.pViewportState = &viewportState;
+		std::cout << "shader count: " << shaderStages.size() << '\n';
+		pipelineCreateInfo.stageCount = static_cast<std::uint32_t>(shaderStages.size());
+		pipelineCreateInfo.pStages = shaderStages.data();
+		pipelineCreateInfo.layout = m_pipelineLayout;
+		pipelineCreateInfo.renderPass = nullptr;
+		pipelineCreateInfo.pNext = &renderingInfo;
+
+
+
+		assert(vkCreateGraphicsPipelines(m_device, {}, 1, &pipelineCreateInfo, nullptr, &pipeline.pipeline) == VK_SUCCESS);
+		DebugName::set(pipeline.pipeline, graphicsPipeline.debugName);
+
+		vkDestroyShaderModule(m_device, shaderModule, nullptr);
+
+		return {index,pipeline.generation};
 	}
 	VkPipeline PipelineCache::getPipeline(PipelineHandle pipelineHandle)
 	{

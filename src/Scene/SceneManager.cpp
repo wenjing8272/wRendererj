@@ -39,7 +39,7 @@ namespace Scene {
     {
         return meshes[0].indices.data();
     }
-	const RHI::VertexBinding SceneManager::getVertexBinding()const
+	const std::vector<RHI::VertexBinding> SceneManager::getVertexBinding()const
 	{
 		return Vertex::getVertexBinding();
 	}
