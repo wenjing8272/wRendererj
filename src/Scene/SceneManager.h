@@ -12,9 +12,9 @@ namespace Scene {
 		glm::vec3 normal{ 0.0f,0.0f,1.0f };
 		glm::vec2 uv{ 0.0f,0.0f };
         
-        static RHI::VertexBinding getVertexBinding()
+        static std::vector<RHI::VertexBinding> getVertexBinding()
         {
-            return {.binding = 0,.stride = sizeof(Vertex)};
+            return {{.binding = 0,.stride = sizeof(Vertex)}};
         }
         static std::vector<RHI::VertexAttribute> getVertexAttribute()
         {
@@ -49,7 +49,7 @@ namespace Scene {
 		SceneManager(SceneManager&& otherManager) = delete;
 		SceneManager& operator=(SceneManager&& otherManager) = delete;
 
-		const RHI::VertexBinding getVertexBinding()const;
+		const std::vector<RHI::VertexBinding> getVertexBinding()const;
 		const std::vector<RHI::VertexAttribute> getVertexAttribute()const;
 
 		bool loadglTF(const std::string& path);

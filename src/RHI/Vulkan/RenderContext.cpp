@@ -137,19 +137,10 @@ namespace RHI {
                               m_resourcesPool->getBuffer(dstBufferHandle),
                               bufferSize);
     }
-    
-    ShaderHandle RenderContext::createShader(const std::vector<std::uint32_t> &shaderCode) {
-        return m_pipelineCache->createShader(shaderCode);
-    }
 
-    PipelineHandle RenderContext::createGraphicsPipeline(const GraphicsPipeline &pipelineRes) {
-        // If recreate swapchain,cause format of swapchain change,pipeline need to recreate
-        return m_pipelineCache->createGraphicsPipeline(pipelineRes,
-                                                  m_swapchain->format());
-    }
-    PipelineHandle RenderContext::createGraphicsPipeline(const GraphicsPipeline& pipelineRes, std::filesystem::path shaderFile)
+    PipelineHandle RenderContext::createGraphicsPipeline(const GraphicsPipeline& pipelineRes)
     {
-        return m_pipelineCache->createGraphicsPipeline(pipelineRes, shaderFile);
+        return m_pipelineCache->createGraphicsPipeline(pipelineRes);
     }
     // Return null means the swapchain is out of date, need to recreate swapchain
     std::optional<Frame> RenderContext::begin() {

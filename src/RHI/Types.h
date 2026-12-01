@@ -2,7 +2,6 @@
 
 #include<cstdint>
 #include<vector>
-#include<span>
 #include<filesystem>
 
 namespace RHI {
@@ -250,22 +249,32 @@ namespace RHI {
 		GeneralImage
 	};
 
+	struct ColorAttachment
+	{
+		Format format{ Format::B8G8R8A8_SRGB };
+		bool blendEnable{ false };
+	};
+
+	struct DepthAttachment
+	{
+		Format format{ Format::D32_SFloat };
+	};
+
 	struct GraphicsPipeline
 	{
-		ShaderHandle vertexShader{};
-		ShaderHandle fragmentShader{};
 		const char* vertexName = "vertMain";
 		const char* fragmentName = "fragMain";
 		std::filesystem::path shaderFile = "";
-		VertexBinding vertexBinding;
-		std::span<VertexAttribute> vertexAttribute;
+		const std::vector<VertexBinding> vertexBinding;
+		const std::vector<VertexAttribute> vertexAttribute;
 		PushConstantRange pushConstantRange{};
 		PrimitiveTopology primitiveTopology{ PrimitiveTopology::TriangleList };
 		Rasterizer rasterizer;
 		bool depthBaisEnable{ false };
 		SampleCount sampleCount{ SampleCount::e1 };
-		bool blendEnable{ false };
-		std::span<DynamicState> dynamicStates;
+		const std::vector<DynamicState> dynamicStates;
+		ColorAttachment colorAttachment{};
+		DepthAttachment depthAttachment{};
 		const char* debugName = "graphicsPipeline";
 	};
   struct PassRes{

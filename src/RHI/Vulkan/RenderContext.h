@@ -43,15 +43,12 @@ namespace RHI {
 
 		BufferHandle createBuffer(std::uint64_t size,BufferUsage bufferUsage,MemoryProperty memoryProperty);
 		PipelineHandle createGraphicsPipeline(const GraphicsPipeline& pipelineRes);
-		PipelineHandle createGraphicsPipeline(const GraphicsPipeline& pipelineRes, std::filesystem::path shaderFile);
 		void createImage();
 
 		void destoryBuffer(BufferHandle bufferHandle);
 
 		void copyBuffer(BufferHandle copyBuffer, const void* data, std::uint64_t dataSize);
 		void uploadBuffer(BufferHandle srcBufferHandle, BufferHandle dstBufferHandle,std::uint64_t bufferSize);
-
-		ShaderHandle createShader(const std::vector<std::uint32_t>& shaderCode);
 
 		// Return null means the swapchain is out of date,need to recreate swapchain
 		std::optional<Frame> begin();
