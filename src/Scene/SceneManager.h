@@ -1,9 +1,12 @@
 #pragma once
-#include<Types.h>
+#include<RHITypes.h>
+#include<RHIResource.h>
 #include<glm/glm.hpp>
+#include<Common.h>
 
 #include<vector>
 #include<string>
+#include<cstdint>
 
 namespace Scene {
 	struct Vertex 
@@ -65,5 +68,7 @@ namespace Scene {
 
 		std::vector<std::uint32_t> m_indices;
 		std::vector<MeshData> meshes;
+
+		std::vector<RHI::TextureResource> textures;
 	};
 }

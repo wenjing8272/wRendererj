@@ -1,24 +1,26 @@
 #include"SceneManager.h"
 #include<tiny_gltf.h>
 #include<ktx.h>
+#include<stb_image.h>
 
-#include<iostream>
+#include<Logger.h>
+
 #include<filesystem>
 
 namespace Scene {
 	SceneManager::SceneManager()
 	{
-		std::cout<<"scene manager"<<'\n';
+		WJ_LOG_DEBUG("scene manager");
 	}
 	SceneManager::~SceneManager()
 	{
-		std::cout<<"scene manager"<<'\n';
+		WJ_LOG_DEBUG("scene manager");
 	}
 	std::uint64_t SceneManager::getVertexSize()
 	{
 		if (meshes.empty())
 		{
-			std::cout << "not scene data" << '\n';
+			WJ_LOG_ERROR("not scene data");
 			return 0;
 		}
 		//std::cout << "vertices bytes: " << meshes[0].vertices.size() * sizeof(Vertex) << '\n';
@@ -59,7 +61,24 @@ namespace Scene {
 		int size,
 		void* data)
 	{
-		image->image.assign(bytes, bytes + size);
+		int w = 0, h = 0, comp = 0;
+		unsigned char* imageData = stbi_load_from_memory(bytes, size, &w, &h, &comp, STBI_rgb_alpha);
+		if (imageData == nullptr)
+		{
+			if (error)
+				*error = "failed to load image" + std::string(stbi_failure_reason());
+			return false;
+		}
+		image->width = w;
+		image->height = h;
+		image->component = 4;
+		image->bits = 8;
+		image->pixel_type = TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE;
+		image->image.resize(static_cast<std::size_t>(w * h * 4));
+
+		memcpy(image->image.data(), imageData, static_cast<std::size_t>(w * h * 4));
+
+		stbi_image_free(imageData);
 		return true;
 	}
 
@@ -67,7 +86,7 @@ namespace Scene {
 	{
 		const auto& bufferView = model.bufferViews[accessor.bufferView];
 		const auto& buffer = model.buffers[bufferView.buffer];
-		std::cout << "buffer and view name: " << buffer.name << bufferView.name << '\n';
+		WJ_LOG_DEBUG("buffer and view name: {}{}", buffer.name, bufferView.name);
 
 		stride = static_cast<std::size_t> (accessor.ByteStride(bufferView));
 
@@ -116,7 +135,7 @@ namespace Scene {
     }
 	bool SceneManager::loadglTF(const std::string& path)
 	{
-		std::cout << "current directory: " << std::filesystem::current_path() << '\n';
+		WJ_LOG_INFO("current directory: {}", std::filesystem::current_path().string());
 
 		tinygltf::Model model;
 		tinygltf::TinyGLTF loader;
@@ -130,10 +149,10 @@ namespace Scene {
 			loader.LoadASCIIFromFile(&model, &error, &warn, path);
 
 		if (!warn.empty())
-			std::cout << "loader gltf warn: " << warn.c_str() << '\n';
+			WJ_LOG_WARN("loader gltf warn: {}", warn.c_str());
 		if (!loaderResult)
 		{
-			std::cout << "loader gltf error" << error.c_str() << '\n';
+			WJ_LOG_ERROR("loader gltf error: {}", error.c_str());
 			return false;
 		}
 
@@ -142,7 +161,7 @@ namespace Scene {
 			MeshData meshData{};
 
 			for (const auto& prim : mesh.primitives) {
-				std::cout << "primitive mode: " << prim.mode << '\n';
+				WJ_LOG_DEBUG("primitive mode: {}", prim.mode);
 				if (prim.mode != -1 && prim.mode != TINYGLTF_MODE_TRIANGLES)continue;
 
 				const auto posIt = prim.attributes.find("POSITION");
@@ -179,38 +198,36 @@ namespace Scene {
 					if (normalAcc != nullptr)readData(*normalAcc, normalData, i, normalStribe, &v.normal.x, 3);
 					if (textureUVAcc != nullptr)readData(*textureUVAcc, textureUVData, i, textureUVStribe, &v.uv.x, 2);
 				}
-                Submesh submesh{};
-                submesh.firstIndex = meshData.indices.size();
-                submesh.materialIndex = prim.material;
-                
-                std::cout<<"vertex total: "<<posAcc.count<<'\n';
-                if(prim.indices >= 0)
-                {
-                    std::cout<<"use indices of model"<<'\n';
-                    const auto& indexAcc = model.accessors[prim.indices];
-                    std::size_t indexStribe{0};
-                    const std::uint8_t* indexData = accessorData(model,indexAcc,indexStribe);
-                    for(std::size_t i = 0;i < indexAcc.count;++i)
-                    {
-                        meshData.indices.push_back(baseVertex + readIndexData(indexAcc,indexData,i,indexStribe));
+				Submesh submesh{};
+				submesh.firstIndex = meshData.indices.size();
+				submesh.materialIndex = prim.material;
+
+				WJ_LOG_DEBUG("vertex total: {}", posAcc.count);
+				if (prim.indices >= 0)
+				{
+					WJ_LOG_DEBUG("use indices of model");
+					const auto& indexAcc = model.accessors[prim.indices];
+					std::size_t indexStribe{ 0 };
+					const std::uint8_t* indexData = accessorData(model, indexAcc, indexStribe);
+					for (std::size_t i = 0;i < indexAcc.count;++i)
+					{
+						meshData.indices.push_back(baseVertex + readIndexData(indexAcc, indexData, i, indexStribe));
 						//std::cout << "index "<< baseVertex + i << ": " << meshData.indices.back() << '\n';
-                    }
-                }
-                else
-                {
-                    std::cout<<"use vertex of model to construct indices"<<'\n';
-                    for(std::size_t i = 0;i < posAcc.count;++i)
-                    {
-                        meshData.indices.push_back(baseVertex + static_cast<std::uint32_t>(i));
-                    }
-                }
+					}
+				}
+				else
+				{
+					WJ_LOG_DEBUG("use vertex of model to construct indices");
+					for (std::size_t i = 0;i < posAcc.count;++i)
+					{
+						meshData.indices.push_back(baseVertex + static_cast<std::uint32_t>(i));
+					}
+				}
 				submesh.indexCount = meshData.indices.size() - submesh.firstIndex;
-                meshData.submeshes.emplace_back(submesh);
+				meshData.submeshes.emplace_back(submesh);
 			}
-            meshes.emplace_back(meshData);
+			meshes.emplace_back(meshData);
 		}
 		return true;
 	}
-
-
 }

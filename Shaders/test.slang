@@ -4,7 +4,7 @@ import Common;
 VSOutput mainVert(VSInput input)
 {
 	VSOutput output;
-	output.position = float4(input.inPosition,1.0);
+	output.position = mul(ub.projectionMatrix,mul(ub.viewMatrix,float4(input.inPosition,1.0)));
 	output.normal = input.inNormal;
 	output.uv = input.inUV;
 	return output;

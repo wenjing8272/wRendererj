@@ -1,3 +1,16 @@
+find_package(Vulkan REQUIRED)
+
+add_subdirectory(external/vk-bootstrap)
+
+set(SPIRV_REFLECT_STATIC_LIB ON CACHE BOOL "" FORCE)
+set(SPIRV_REFLECT_EXECUTABLE OFF CACHE BOOL "" FORCE)
+set(SPIRV_REFLECT_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory(external/SPIRV-Reflect)
+
+add_library(vma STATIC external/VMA/vk_mem_alloc.cpp)
+target_include_directories(vma PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/external/vma)
+target_link_libraries(vma PUBLIC Vulkan::Vulkan)
+
 # RHI 是模块库，由顶层 CMakeLists.txt 里的主程序链接
 add_library(RHI STATIC
     Vulkan/Device.cpp
@@ -10,7 +23,8 @@ add_library(RHI STATIC
     Vulkan/Upload.cpp
     Vulkan/PipelineCache.cpp
     Vulkan/VulkanPass.cpp
-    Vulkan/DeferedDeleter.cpp
+    Vulkan/DeferredDeleter.cpp
+    RHIResource.h
 )
 
 include(FetchContent)
@@ -28,4 +42,9 @@ target_link_libraries(RHI PUBLIC
     vk-bootstrap::vk-bootstrap
     vma
     spirv-reflect-static
+    logger
+)
+
+target_compile_definitions(RHI PRIVATE
+    SHADER_DIR="${CMAKE_BINARY_DIR}/Shaders"
 )

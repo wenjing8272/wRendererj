@@ -13,20 +13,16 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-find_package(Vulkan REQUIRED)
+# 源文件是 UTF-8且使用 LF 换行,MSVC 默认按系统代码页（中文系统为 GBK）
+if (MSVC)
+    add_compile_options(/utf-8)
+endif()
 
-# 第三方库：external/ 在项目根目录，统一在这里定义，
-add_subdirectory(external/vk-bootstrap)
-add_subdirectory(external/glm)
-
-set(SPIRV_REFLECT_STATIC_LIB ON CACHE BOOL "" FORCE)
-set(SPIRV_REFLECT_EXECUTABLE OFF CACHE BOOL "" FORCE)
-set(SPIRV_REFLECT_INSTALL OFF CACHE BOOL "" FORCE)
-add_subdirectory(external/SPIRV-Reflect)
-
-add_library(vma STATIC external/VMA/vk_mem_alloc.cpp)
-target_include_directories(vma PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/external/vma)
-target_link_libraries(vma PUBLIC Vulkan::Vulkan)
+# 日志编译期级别:Debug 全开(含 DEBUG),Release 只留 WARN 及以上。
+add_compile_definitions(
+    $<$<CONFIG:Debug>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_DEBUG>
+    $<$<CONFIG:Release>:SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_WARN>
+)
 
 add_library(glfw STATIC IMPORTED)
 set_target_properties(glfw PROPERTIES
@@ -34,10 +30,14 @@ set_target_properties(glfw PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES ${CMAKE_CURRENT_SOURCE_DIR}/external/GLFW/glfw-3.5.1.bin.WIN64/include
 )
 
-# 源文件是 UTF-8且使用 LF 换行,MSVC 默认按系统代码页（中文系统为 GBK）
-if (MSVC)
-    add_compile_options(/utf-8)
-endif()
+add_library(logger 
+    ${CMAKE_CURRENT_SOURCE_DIR}/Log/Logger.cpp
+)
+
+target_include_directories(logger PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/Log
+    ${CMAKE_CURRENT_SOURCE_DIR}/external/spdlog/include
+)
 
 # 先构建 RHI 模块,主程序链接它
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src/Scene)
@@ -46,7 +46,8 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/src/RHI)
 # 创建自己的目标
 add_executable(${PROJECT_NAME}
     main.cpp
-    src/Window/WindowManger.cpp
+    src/Window/WindowManager.cpp
+    src/Window/Input.cpp
 )
 target_include_directories(${PROJECT_NAME} PRIVATE 
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -56,6 +57,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     RHI
     Scene
     glfw
+    logger
 )
 
 # 编译着色器,输出到构建目录根下
@@ -135,16 +137,6 @@ add_custom_target(ShadersReflection DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/Shaders/
 
 # 编译程序前先编译 shader
 add_dependencies(${PROJECT_NAME} Shaders ShadersReflection) 
-target_compile_definitions(${PROJECT_NAME} PRIVATE
-    SHADER_DIR="${CMAKE_CURRENT_BINARY_DIR}/Shaders"
-)
-
-# 将KTX的链接库，拷贝到.exe文件所在目录，在调用KTX的函数时，如果做在目录没有他的链接库，就会报错
-add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_FILE:ktx>
-            $<TARGET_FILE_DIR:${PROJECT_NAME}>
-)
 
 add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory

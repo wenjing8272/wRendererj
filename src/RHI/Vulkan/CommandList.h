@@ -1,6 +1,6 @@
 #pragma once
 #include"RenderConfig.h"
-#include"../Types.h"
+#include<RHITypes.h>
 #include<vulkan/vulkan.h>
 
 #include<cstdint>
@@ -25,6 +25,7 @@ namespace RHI {
 		void begin();
 		void beginRendering(VkImage image, VkImageView imageView, Area2D renderArea);
 		void bindPipeline(PipelineHandle pipelineHandle);
+		void bindFrameDescriptorSet(std::uint32_t frameIndex);
 		void setViewport(Viewport viewport);
 		void setScissor(Area2D area);
 		void bindVertexBuffer(BufferHandle bufferHandle);
@@ -34,7 +35,7 @@ namespace RHI {
 		void endRendering(VkImage image);
 		VkCommandBuffer end();
 	private:
-		void transitionImage(VkImage image, const transitionInfomation& transInfo);
+		void transitionImage(VkImage image, const transitionInformation& transInfo);
 		VkDevice m_device{ VK_NULL_HANDLE };
 		std::uint32_t m_graphicsQueueFamily{ 0 };
 

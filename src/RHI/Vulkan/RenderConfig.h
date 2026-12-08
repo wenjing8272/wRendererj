@@ -1,10 +1,9 @@
 #pragma once
-#include"../Types.h"
+#include"RHITypes.h"
 #include<cstdint>
 #include<vulkan/vulkan.h>
 
 namespace RHI {
-	constexpr std::uint32_t MAX_FRAMES_IN_FLIGHT = 2;
 
 	class CommandList;
 
@@ -23,7 +22,7 @@ namespace RHI {
 		Area2D area{};
 		CommandList* commandList{ nullptr };
 	};
-	struct transitionInfomation
+	struct transitionInformation
 	{
 		VkImageLayout oldLayout{ VK_IMAGE_LAYOUT_UNDEFINED };
 		VkImageLayout newLayout{ VK_IMAGE_LAYOUT_UNDEFINED };

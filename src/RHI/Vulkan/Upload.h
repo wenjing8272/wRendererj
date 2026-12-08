@@ -15,7 +15,7 @@ namespace RHI {
 		void uploadBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer,VkDeviceSize bufferSize);
 
 	private:
-		void destory();
+		void destroy();
 		
 		VkDevice m_device{ VK_NULL_HANDLE };
 		VkCommandPool m_transferPool{ VK_NULL_HANDLE };

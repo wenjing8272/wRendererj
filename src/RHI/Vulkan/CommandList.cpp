@@ -2,8 +2,9 @@
 #include"ResourcesPool.h"
 #include"PipelineCache.h"
 
+#include<Logger.h>
+
 #include<stdexcept>
-#include<iostream>
 
 namespace RHI {
 	CommandList::CommandList(VkDevice device, std::uint32_t graphicsQueueFamily, VkCommandBuffer commandBuffer,
@@ -50,12 +51,17 @@ namespace RHI {
 	}
 	void CommandList::bindPipeline(PipelineHandle pipelineHandle)
 	{
-		if (!m_pipelineCache->pipelineIsVaild(pipelineHandle))
+		if (!m_pipelineCache->pipelineIsValid(pipelineHandle))
 		{
-			throw std::runtime_error("pipeline no vaild");
+			WJ_LOG_FATAL("pipeline no valid");
 		}
 		vkCmdBindPipeline(m_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
 			m_pipelineCache->getPipeline(pipelineHandle));
+	}
+	void CommandList::bindFrameDescriptorSet(std::uint32_t frameIndex)
+	{
+		const auto frameSet = m_resources->getFrameSet(frameIndex);
+		vkCmdBindDescriptorSets(m_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineCache->getPipelineLayout(), 0, 1, &frameSet, 0, nullptr);
 	}
 	void CommandList::setViewport(Viewport viewport)
 	{
@@ -70,9 +76,9 @@ namespace RHI {
 	}
 	void CommandList::bindVertexBuffer(BufferHandle bufferHandle)
 	{
-		if (!m_resources->isBufferVaild(bufferHandle))
+		if (!m_resources->isBufferValid(bufferHandle))
 		{
-			throw std::runtime_error("vertex buffer no vaild");
+			WJ_LOG_FATAL("vertex buffer no valid");
 		}
 		VkBuffer buffer = m_resources->getBuffer(bufferHandle);
 		VkDeviceSize offset = 0;
@@ -80,9 +86,9 @@ namespace RHI {
 	}
 	void CommandList::bindIndexBuffer(BufferHandle bufferHandle)
 	{
-		if (!m_resources->isBufferVaild(bufferHandle))
+		if (!m_resources->isBufferValid(bufferHandle))
 		{
-			throw std::runtime_error("index buffer no vaild");
+			WJ_LOG_FATAL("index buffer no valid");
 		}
 		VkBuffer buffer = m_resources->getBuffer(bufferHandle);
 		VkDeviceSize offset = 0;
@@ -109,7 +115,7 @@ namespace RHI {
 		vkEndCommandBuffer(m_commandBuffer);
 		return m_commandBuffer;
 	}
-	void CommandList::transitionImage(VkImage image, const transitionInfomation& transInfo)
+	void CommandList::transitionImage(VkImage image, const transitionInformation& transInfo)
 	{
 		VkImageMemoryBarrier2 barrier{};
 		barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;

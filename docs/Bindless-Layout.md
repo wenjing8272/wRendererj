@@ -37,7 +37,7 @@ descriptor 只决定「数组第 N 个是谁」，参数值走 UpdateBuffer / me
 - **Vulkan 后端**：VkImage/VMA、bindless 注册、全局 layout、descriptor pool、延迟销毁
 
 句柄槽位 = shader 索引，无需映射表；高位存代数检测「用了已销毁资源」；
-销毁延迟 `FRAMES_IN_FLIGHT` 帧（复用现有 DeferedDeleter）。
+销毁延迟 `FRAMES_IN_FLIGHT` 帧（复用现有 DeferredDeleter）。
 
 ## C++ 与 shader 一致
 

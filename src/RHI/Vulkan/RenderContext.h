@@ -1,6 +1,7 @@
 #pragma once
 #include"RenderConfig.h"
-#include"Types.h"
+#include"RHITypes.h"
+#include"RHIResource.h"
 #include<VkBootstrap.h>
 #include<vulkan/vulkan.h>
 #include<vk_mem_alloc.h>
@@ -26,7 +27,7 @@ namespace RHI {
 
 	class PipelineCache;
 
-	class DeferedDeleter;
+	class DeferredDeleter;
 
 	class RenderContext {
 	public:
@@ -38,14 +39,22 @@ namespace RHI {
 		RenderContext& operator=(RenderContext&& otherRenderContext) = delete;
 
 		void initRenderContext(const InitResource& initRes,const std::vector<std::string>& instanceExtensions);
-		
+
 		void recreateSwapchain(Extent2D extent);
 
-		BufferHandle createBuffer(std::uint64_t size,BufferUsage bufferUsage,MemoryProperty memoryProperty);
-		PipelineHandle createGraphicsPipeline(const GraphicsPipeline& pipelineRes);
-		void createImage();
+		bool createBuffer(BufferResource& bufferRes);
+		bool createUniformBuffer(std::vector<RHI::UniformBufferResource>& uniformBuffers);
+		
+		bool writeFrameDescriptorSet(const std::vector<UniformBufferResource>& uniformBuffers);
+		bool writeTextureDescriptor(const std::vector<TextureResource>& textures, const SamplerResource& sampler);
 
-		void destoryBuffer(BufferHandle bufferHandle);
+		bool createSampler(SamplerResource& samplerRes);
+		PipelineHandle createGraphicsPipeline(const GraphicsPipeline& pipelineRes);
+
+		bool createTexture(TextureResource& textureRes);
+		void destroyTexture(TextureHandle textureHandle);
+
+		void destroyBuffer(BufferHandle bufferHandle);
 
 		void copyBuffer(BufferHandle copyBuffer, const void* data, std::uint64_t dataSize);
 		void uploadBuffer(BufferHandle srcBufferHandle, BufferHandle dstBufferHandle,std::uint64_t bufferSize);
@@ -64,7 +73,7 @@ namespace RHI {
 		// One recording entry per frame-in-flight slot; lives as long as the device.
 		std::vector<std::unique_ptr<CommandList>> m_commandLists;
 		
-    	std::unique_ptr<DeferedDeleter> m_deferedDeleter{ nullptr };
+    	std::unique_ptr<DeferredDeleter> m_deferredDeleter{ nullptr };
 
 		std::unique_ptr<ResourcesPool> m_resourcesPool{ nullptr };
 

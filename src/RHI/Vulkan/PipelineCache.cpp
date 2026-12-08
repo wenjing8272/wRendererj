@@ -1,34 +1,40 @@
 #include"PipelineCache.h"
 #include"Common.hpp"
-#include<spirv_reflect.h>
-#include<slang/slang.h>
-#include<nlohmann/json.hpp>
+
+#include<Logger.h>
 
 #include<cassert>
-#include<iostream>
 #include<fstream>
 
 namespace RHI {
-	using json = nlohmann::json;
 
-	PipelineCache::PipelineCache(VkDevice device):m_device(device)
+	PipelineCache::PipelineCache(VkDevice device, const std::vector<VkDescriptorSetLayout>& setLayouts, const VkPushConstantRange& pushRange):m_device(device)
 	{
-		createPipelineLayout();
+		createPipelineLayout(setLayouts,pushRange);
 	}
-	void PipelineCache::createPipelineLayout()
+	void PipelineCache::createPipelineLayout(const std::vector<VkDescriptorSetLayout>& setLayouts, const VkPushConstantRange& pushRange)
 	{
+
 		VkPipelineLayoutCreateInfo pipelineLayoutInfo{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
-		assert(vkCreatePipelineLayout(m_device, &pipelineLayoutInfo, nullptr, &m_pipelineLayout) == VK_SUCCESS);
+		pipelineLayoutInfo.pushConstantRangeCount = 1;
+		pipelineLayoutInfo.pPushConstantRanges = &pushRange;
+		pipelineLayoutInfo.setLayoutCount = static_cast<std::uint32_t>(setLayouts.size());
+		pipelineLayoutInfo.pSetLayouts = setLayouts.data();
+
+		if (vkCreatePipelineLayout(m_device, &pipelineLayoutInfo, nullptr, &m_pipelineLayout) != VK_SUCCESS)
+		{
+			WJ_LOG_FATAL("Failed to create pipeline layout");
+		}
 		DebugName::set(m_pipelineLayout, "pipeline layout");
 	}
 	PipelineCache::~PipelineCache()
 	{
+		WJ_LOG_DEBUG("destroy pipeline cache");
 		for (auto& pipeline : m_pipelines)
 		{
-			std::cout << "pipeline" << "\n";
+			WJ_LOG_DEBUG("pipeline");
 			pipeline.alive = false;
 			vkDestroyPipeline(m_device, pipeline.pipeline, nullptr);
-			vkDestroyPipelineLayout(m_device, pipeline.pipelineLayout, nullptr);
 		}
 		if (m_pipelineLayout != VK_NULL_HANDLE)
 		{
@@ -40,17 +46,19 @@ namespace RHI {
 		std::ifstream file(shaderFile, std::ios::ate | std::ios::binary);
 		if (!file.is_open())
 		{
-			std::cout << "current work directory: " << std::filesystem::current_path() << '\n';
-			throw std::runtime_error("failed to open shader file");
+			WJ_LOG_FATAL("Failed to open shader file");
 		}
 
 		const std::streampos end = file.tellg();
 		const auto size = static_cast<std::size_t>(end);
-		assert(size % 4 == 0 && "shader file destory");
+		assert(size % 4 == 0 && "shader file destroy");
 		std::vector<std::uint32_t>code(size / 4);
 
 		file.seekg(0, std::ios::beg);
-		assert(file.read(reinterpret_cast<char*>(code.data()), static_cast<std::streamsize>(size)) && "failed to read shader file");
+		if (!file.read(reinterpret_cast<char*>(code.data()), static_cast<std::streamsize>(size)))
+		{
+			WJ_LOG_FATAL("Failed to read shader file");
+		}
 
 		return code;
 	}
@@ -59,9 +67,10 @@ namespace RHI {
 		//std::cout << "current directory: " << std::filesystem::current_path() << '\n';
 
 		//read shader code
+		
 
-		std::filesystem::path shaderPath = graphicsPipeline.shaderFile;
-		shaderPath += ".spv";
+		std::filesystem::path shaderPath = SHADER_DIR / graphicsPipeline.shaderFile;
+		WJ_LOG_DEBUG("shader dir: {}", shaderPath.string());
 		auto shaderData = readShader(shaderPath);
 		
 		VkShaderModuleCreateInfo shaderCreateInfo = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
@@ -69,7 +78,10 @@ namespace RHI {
 		shaderCreateInfo.pCode = shaderData.data();
 
 		VkShaderModule shaderModule;
-		assert(vkCreateShaderModule(m_device, &shaderCreateInfo, nullptr, &shaderModule) == VK_SUCCESS);
+		if (vkCreateShaderModule(m_device, &shaderCreateInfo, nullptr, &shaderModule) != VK_SUCCESS)
+		{
+			WJ_LOG_FATAL("Failed to create shader module");
+		}
 
 		VkPipelineShaderStageCreateInfo vertexShaderInfo{ VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO };
 		vertexShaderInfo.stage = VK_SHADER_STAGE_VERTEX_BIT;
@@ -128,9 +140,9 @@ namespace RHI {
 		std::vector<VkVertexInputAttributeDescription> attributeDescriptions;
 		for (const auto& i : graphicsPipeline.vertexAttribute)
 		{
-			if (!i.isVaild())
+			if (!i.isValid())
 			{
-				throw std::runtime_error("vertex attribute no vaild");
+				WJ_LOG_FATAL("vertex attribute no valid");
 			}
 			auto& attributeDescription = attributeDescriptions.emplace_back();
 			attributeDescription.location = i.location;
@@ -142,9 +154,9 @@ namespace RHI {
 		std::vector<VkVertexInputBindingDescription> bindingDescriptions;
 		for (const auto& i : graphicsPipeline.vertexBinding)
 		{
-			if (!i.isVaild())
+			if (!i.isValid())
 			{
-				throw std::runtime_error("vertex binding no vaild");
+				WJ_LOG_FATAL("vertex binding no valid");
 			}
 			auto& bindingDescription = bindingDescriptions.emplace_back();
 			bindingDescription.binding = i.binding;
@@ -183,7 +195,7 @@ namespace RHI {
 		rasterizationState.rasterizerDiscardEnable = VK_FALSE;
 		rasterizationState.cullMode = userToVK(graphicsPipeline.rasterizer.cullMode);
 		rasterizationState.frontFace = userToVK(graphicsPipeline.rasterizer.frontFace);
-		rasterizationState.depthBiasEnable = userBoolToVK(graphicsPipeline.depthBaisEnable);
+		rasterizationState.depthBiasEnable = userBoolToVK(graphicsPipeline.depthBiasEnable);
 		rasterizationState.lineWidth = 1.0f;
 
 		VkPipelineMultisampleStateCreateInfo multisampleState{ VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO };
@@ -216,27 +228,27 @@ namespace RHI {
 		pipelineCreateInfo.pRasterizationState = &rasterizationState;
 		pipelineCreateInfo.pVertexInputState = &vertexInputState;
 		pipelineCreateInfo.pViewportState = &viewportState;
-		std::cout << "shader count: " << shaderStages.size() << '\n';
+		WJ_LOG_DEBUG("shader count: {}", shaderStages.size());
 		pipelineCreateInfo.stageCount = static_cast<std::uint32_t>(shaderStages.size());
 		pipelineCreateInfo.pStages = shaderStages.data();
 		pipelineCreateInfo.layout = m_pipelineLayout;
 		pipelineCreateInfo.renderPass = nullptr;
 		pipelineCreateInfo.pNext = &renderingInfo;
 
-
-
-		assert(vkCreateGraphicsPipelines(m_device, {}, 1, &pipelineCreateInfo, nullptr, &pipeline.pipeline) == VK_SUCCESS);
+		if (vkCreateGraphicsPipelines(m_device, {}, 1, &pipelineCreateInfo, nullptr, &pipeline.pipeline) != VK_SUCCESS)
+		{
+			WJ_LOG_FATAL("Failed to create graphics pipeline");
+		}
 		DebugName::set(pipeline.pipeline, graphicsPipeline.debugName);
 
 		vkDestroyShaderModule(m_device, shaderModule, nullptr);
-
 		return {index,pipeline.generation};
 	}
 	VkPipeline PipelineCache::getPipeline(PipelineHandle pipelineHandle)
 	{
 		return m_pipelines[pipelineHandle.index].pipeline;
 	}
-	bool PipelineCache::pipelineIsVaild(PipelineHandle pipelineHandle)
+	bool PipelineCache::pipelineIsValid(PipelineHandle pipelineHandle)
 	{
 		if (pipelineHandle.index >= m_pipelines.size())return false;
 		return m_pipelines[pipelineHandle.index].alive && m_pipelines[pipelineHandle.index].generation == pipelineHandle.generation;

@@ -8,6 +8,8 @@
 #include "Device.h"
 #include "Common.hpp"
 
+#include <Logger.h>
+
 #include <iostream>
 #include <stdexcept>
 
@@ -32,14 +34,14 @@ namespace RHI {
 #endif // !NDEBUG
 			auto instanceResult = instanceBuilder.build();
 			if (!instanceResult) {
-				throw std::runtime_error("Failed to create Vulkan instance: " + instanceResult.error().message());
+				WJ_LOG_FATAL("Failed to create Vulkan instance: {}", instanceResult.error().message());
 			}
 			//Takes the intance out
 			m_instance = instanceResult.value();
 
 			// Create a VkSurfaceKHR from the native window handle.
 			if (initRes.native.display == nullptr || initRes.native.window == nullptr) {
-				throw std::runtime_error("Invalid native resources provided");
+				WJ_LOG_FATAL("Invalid native resources provided");
 			}
 			VkWin32SurfaceCreateInfoKHR surfaceInfo{};
 			surfaceInfo.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
@@ -49,8 +51,7 @@ namespace RHI {
 			VkResult surfaceResult =
 				vkCreateWin32SurfaceKHR(m_instance, &surfaceInfo, nullptr, &m_surface);
 			if (surfaceResult != VK_SUCCESS) {
-				throw std::runtime_error("Failed to create Win32 surface, VkResult = " +
-					std::to_string(surfaceResult));
+				WJ_LOG_FATAL("Failed to create Win32 surface, VkResult = {}", std::to_string(surfaceResult));
 			}
 			
 			// Select the physical device (GPU).
@@ -70,17 +71,15 @@ namespace RHI {
 				.set_required_features_13(vulkan13)
 				.select();
 			if (!physicalResult) {
-				throw std::runtime_error("Failed to select physical device: " +
-					physicalResult.error().message());
+				WJ_LOG_FATAL("Failed to select physical device: {}", physicalResult.error().message());
 			}
 			m_physicalDevice = physicalResult.value();
-			std::cout << "GPU: " << m_physicalDevice.properties.deviceName << std::endl;
+			WJ_LOG_INFO("GPU: {}", m_physicalDevice.properties.deviceName);
 
 			// Create the logical device (VkDevice).
 			auto deviceResult = vkb::DeviceBuilder(m_physicalDevice).build();
 			if (!deviceResult) {
-				throw std::runtime_error("Failed to create logical device: " +
-					deviceResult.error().message());
+				WJ_LOG_FATAL("Failed to create logical device: {}", deviceResult.error().message());
 			}
 			m_device = deviceResult.value();
 
@@ -94,7 +93,7 @@ namespace RHI {
 			allocatorInfo.device = m_device;
 			allocatorInfo.vulkanApiVersion = VK_API_VERSION_1_3;
 			if (vmaCreateAllocator(&allocatorInfo, &m_allocator) != VK_SUCCESS) {
-				throw std::runtime_error("vmaCreateAllocator failed");
+				WJ_LOG_FATAL("vmaCreateAllocator failed");
 			}
 
 			// Retrieve the queue and create the command pool.
@@ -109,7 +108,7 @@ namespace RHI {
 		}
 		catch(...)
 		{
-			destory();
+			destroy();
 			throw;
 		}
 	}
@@ -118,11 +117,12 @@ namespace RHI {
     // thrown mid-construction, members already created won't be destroyed
     // automatically,every handle needs a null check.
 	Device::~Device() {
-		destory();
+		destroy();
 	}
 
-	void Device::destory()
+	void Device::destroy()
 	{
+		WJ_LOG_DEBUG("destroy device");
 		destroyQueue(m_graphics);
 		destroyQueue(m_transfer);
 		destroyQueue(m_compute);
@@ -148,11 +148,11 @@ namespace RHI {
 	Device::Queue Device::createQueue(vkb::QueueType type, VkCommandPoolCreateFlags poolFlags) {
 		auto queueResult = m_device.get_queue(type);
 		if (!queueResult) {
-			throw std::runtime_error("Failed to get queue");
+			WJ_LOG_FATAL("Failed to get queue");
 		}
 		auto indexResult = m_device.get_queue_index(type);
 		if (!indexResult) {
-			throw std::runtime_error("Failed to get queue family index");
+			WJ_LOG_FATAL("Failed to get queue family index");
 		}
 
 		Queue queue{};
@@ -164,7 +164,7 @@ namespace RHI {
 		poolInfo.queueFamilyIndex = queue.family;
 		poolInfo.flags = poolFlags;
 		if (vkCreateCommandPool(m_device, &poolInfo, nullptr, &queue.pool) != VK_SUCCESS) {
-			throw std::runtime_error("Failed to create command pool");
+			WJ_LOG_FATAL("Failed to create command pool");
 		}
 		return queue;
 	}

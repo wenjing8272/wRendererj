@@ -1,5 +1,5 @@
 #pragma once
-#include "../Types.h"
+#include "RHITypes.h"
 #include "RenderConfig.h"
 
 #include <VkBootstrap.h>
@@ -49,7 +49,7 @@ namespace RHI {
 	private:
 		Queue createQueue(vkb::QueueType type, VkCommandPoolCreateFlags poolFlags);
 		void destroyQueue(Queue& queue);
-		void destory();
+		void destroy();
 
 		vkb::Instance m_instance;
 		

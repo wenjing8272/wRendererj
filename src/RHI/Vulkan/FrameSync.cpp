@@ -2,6 +2,8 @@
 #include"Swapchain.h"
 #include"Common.hpp"
 
+#include<Logger.h>
+
 #include<stdexcept>
 
 namespace RHI {
@@ -16,11 +18,11 @@ namespace RHI {
 
 			for (std::uint32_t i = 0;i < MAX_FRAMES_IN_FLIGHT;++i)
 			{
-				if (vkCreateSemaphore(m_device, &semaphoreInfo, nullptr, &m_imageAvailableSemaphores[i].acquied) != VK_SUCCESS)
+				if (vkCreateSemaphore(m_device, &semaphoreInfo, nullptr, &m_imageAvailableSemaphores[i].acquired) != VK_SUCCESS)
 				{
-					throw std::runtime_error("failed to create image available semaphore");
+					WJ_LOG_FATAL("failed to create image available semaphore");
 				}
-				DebugName::set(m_imageAvailableSemaphores[i].acquied,"imageAvailableSemaphore");
+				DebugName::set(m_imageAvailableSemaphores[i].acquired,"imageAvailableSemaphore");
 			}
 
 			VkSemaphoreTypeCreateInfo typeInfo{};
@@ -33,30 +35,30 @@ namespace RHI {
 			info.pNext = &typeInfo;
 			if (vkCreateSemaphore(m_device, &info, nullptr, &m_graphicsSemaphore) != VK_SUCCESS)
 			{
-				throw std::runtime_error("failed to create timeline semaphore");
+				WJ_LOG_FATAL("failed to create timeline semaphore");
 			}
 			DebugName::set(m_graphicsSemaphore,"graphicsTimeSemaphore");
 		}
 		catch(...)
 		{
-			destory();
+			destroy();
 			throw;
 		}
 	}
 
 	FrameSync::~FrameSync()
 	{
-		destory();
+		destroy();
 	}
 
 	//Remember to null-check to avoid a double free.
-	void FrameSync::destory()
+	void FrameSync::destroy()
 	{
 		if(!m_imageAvailableSemaphores.empty())
 		{
 			for (auto& imageAvailable : m_imageAvailableSemaphores)
 			{
-				if (imageAvailable.acquied != VK_NULL_HANDLE)vkDestroySemaphore(m_device, imageAvailable.acquied, nullptr);
+				if (imageAvailable.acquired != VK_NULL_HANDLE)vkDestroySemaphore(m_device, imageAvailable.acquired, nullptr);
 			}
 		}
 		if (m_graphicsSemaphore != VK_NULL_HANDLE)vkDestroySemaphore(m_device, m_graphicsSemaphore, nullptr);
@@ -71,7 +73,7 @@ namespace RHI {
 		{
 			if (!waitTimeline(slot.retire))
 			{
-				throw std::runtime_error("slot: retire timeout at");
+				WJ_LOG_FATAL("slot: retire timeout at");
 			}
 		}
 		// Acquire the next swapchain image, signaling the current frame's
@@ -79,7 +81,7 @@ namespace RHI {
 		// If the result is not VK_SUCCESS, the swapchain must be recreated:
 		// return std::nullopt immediately.
 		std::uint32_t imageIndex{ 0 };
-		if (swapchain.acquire(slot.acquied, imageIndex) != Swapchain::AcquireResult::Success)
+		if (swapchain.acquire(slot.acquired, imageIndex) != Swapchain::AcquireResult::Success)
 		{
 			return std::nullopt;
 		}
@@ -88,7 +90,7 @@ namespace RHI {
 			.frameIndex = m_frameIndex,
 			.imageIndex = imageIndex,
 			.signalValue = ++m_timeValue,
-			.imageAvailable = slot.acquied,
+			.imageAvailable = slot.acquired,
 			.renderFinished = swapchain.renderFinished(imageIndex)
 		};
 	}

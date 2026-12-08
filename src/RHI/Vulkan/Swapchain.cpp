@@ -1,6 +1,8 @@
 #include "Swapchain.h"
 #include "Device.h"
 
+#include <Logger.h>
+
 #include <stdexcept>
 
 namespace RHI {
@@ -21,22 +23,19 @@ namespace RHI {
 			}
 			auto swapchainResult = builder.build();
 			if (!swapchainResult) {
-				throw std::runtime_error("Failed to create swapchain: " +
-					swapchainResult.error().message());
+				WJ_LOG_FATAL("Failed to create swapchain: {}", swapchainResult.error().message());
 			}
 			m_swapchain = swapchainResult.value();
 
 			auto imagesResult = m_swapchain.get_images();
 			if (!imagesResult) {
-				throw std::runtime_error("Failed to get swapchain images: " +
-					imagesResult.error().message());
+				WJ_LOG_FATAL("Failed to get swapchain images: {}", imagesResult.error().message());
 			}
 			m_images = imagesResult.value();
 
 			auto viewsResult = m_swapchain.get_image_views();
 			if (!viewsResult) {
-				throw std::runtime_error("Failed to get swapchain image views: " +
-					viewsResult.error().message());
+				WJ_LOG_FATAL("Failed to get swapchain image views: {}", viewsResult.error().message());
 			}
 			m_views = viewsResult.value();
 
@@ -47,7 +46,7 @@ namespace RHI {
 			m_renderFinished.assign(m_images.size(), VK_NULL_HANDLE);
 			for (auto& semaphore : m_renderFinished) {
 				if (vkCreateSemaphore(device.get(), &semaphoreInfo, nullptr, &semaphore) != VK_SUCCESS) {
-					throw std::runtime_error("Failed to create render finished semaphore");
+					WJ_LOG_FATAL("Failed to create render finished semaphore");
 				}
 			}
 		}

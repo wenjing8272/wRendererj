@@ -7,7 +7,10 @@
 #include "RenderContext.h"
 #include "ResourcesPool.h"
 #include "Upload.h"
-#include "DeferedDeleter.h"
+#include "DeferredDeleter.h"
+#include<DescriptorLayout.h>
+
+#include<Logger.h>
 
 #include <iostream>
 
@@ -25,9 +28,9 @@ namespace RHI {
         // is done with them and nothing is freed while still in use.
         vkDeviceWaitIdle(m_device->get());
         // Drain the deferred-deletion queue, releasing all pending resources.
-        if(m_deferedDeleter)
+        if(m_deferredDeleter)
         {
-            m_deferedDeleter->flushAll();
+            m_deferredDeleter->flushAll();
         }
         // Destroy all child objects before the Device is released.
         // Calling .reset() destroys the managed object immediately
@@ -40,7 +43,7 @@ namespace RHI {
           commandList.reset();
         }
         m_resourcesPool.reset();
-        m_deferedDeleter.reset();
+        m_deferredDeleter.reset();
         m_swapchain.reset();
         m_device.reset();
     }
@@ -58,24 +61,24 @@ namespace RHI {
         // Swapchain, which manages its own state internally.
         m_frameSync = std::make_unique<FrameSync>(m_device->get(), m_device->graphics().handle);
 
-        // DeferedDeleter must be created before ResourcesPool: the pool does not destroy
+        // DeferredDeleter must be created before ResourcesPool: the pool does not destroy
         // Vulkan objects directly, but defers the actual destruction to it, preventing
         // resources from being freed while the GPU may still be reading them.
-        m_deferedDeleter = std::make_unique<DeferedDeleter>();
+        m_deferredDeleter = std::make_unique<DeferredDeleter>();
 
         // ResourcesPool creates resources, returns handles, and resolves
         // generation-checked handles to VkBuffer/VmaAllocation, while pushing the actual
         // destruction off to the deferred deleter.
         m_resourcesPool = std::make_unique<ResourcesPool>(m_device->get(), m_device->graphics().pool,
                                                     m_device->graphics().handle, m_device->allocator(),
-                                                    *m_deferedDeleter);
+                                                    *m_deferredDeleter);
 
         // Upload records its copies on the transfer queue, whose pool was created
         // with the TRANSIENT flag since it only holds short-lived one-shot submits.
         m_upload = std::make_unique<Upload>(m_device->get(), m_device->transfer().pool,
                                             m_device->transfer().handle);                        
 
-        m_pipelineCache = std::make_unique<PipelineCache>(m_device->get());
+        m_pipelineCache = std::make_unique<PipelineCache>(m_device->get(),m_resourcesPool->getSetLayouts(),m_resourcesPool->getPushRange());
 
         /*CommandList resolves PipelineHandle/BufferHandle internally, so it must be
         created after ResourcesPool and Pipeline.                                   
@@ -93,7 +96,7 @@ namespace RHI {
 
         if (vkAllocateCommandBuffers(m_device->get(), &commandBufferInfo, buffers.data()) !=
             VK_SUCCESS) {
-          throw std::runtime_error("vkAllocateCommandBuffers failed");
+          WJ_LOG_FATAL("vkAllocateCommandBuffers failed");
         }
 
         m_commandLists.resize(MAX_FRAMES_IN_FLIGHT);
@@ -115,12 +118,31 @@ namespace RHI {
         auto next = std::make_unique<Swapchain>(*m_device, extent, m_swapchain->get());
         m_swapchain = std::move(next);
     }
-    BufferHandle RenderContext::createBuffer(std::uint64_t size,
-                                            BufferUsage bufferUsage,
-                                            MemoryProperty memoryProperty) {
-        return m_resourcesPool->createBuffer(size, userToVK(bufferUsage),
-                                          userToVK(memoryProperty));
+    bool RenderContext::createBuffer(BufferResource& bufferRes) {
+        return m_resourcesPool->createBuffer(bufferRes);
     }
+    bool RenderContext::createUniformBuffer(std::vector<RHI::UniformBufferResource>& uniformBuffers)
+    {
+        return m_resourcesPool->createUniformBuffer(uniformBuffers);
+    }
+    
+    bool RenderContext::writeFrameDescriptorSet(const std::vector<UniformBufferResource>& uniformBuffers)
+    {
+        return m_resourcesPool->writeFrameDescriptorSet(uniformBuffers);
+    }
+    bool RenderContext::writeTextureDescriptor(const std::vector<TextureResource>& textures, const SamplerResource& sampler)
+    {
+        return m_resourcesPool->writeTextureDescriptor(textures, sampler);
+    }
+
+	bool RenderContext::createSampler(SamplerResource& samplerRes) {
+		return m_resourcesPool->createSampler(samplerRes);
+	}
+
+	bool RenderContext::createTexture(TextureResource& textureRes) {
+		return m_resourcesPool->createTexture(textureRes);
+	}
+
     void RenderContext::copyBuffer(BufferHandle copyBuffer, const void *data,
                                   std::uint64_t dataSize) {
         m_resourcesPool->copyBuffer(copyBuffer, data, dataSize);
@@ -129,9 +151,9 @@ namespace RHI {
                                     BufferHandle dstBufferHandle,
                                     std::uint64_t bufferSize) {
         // Check the handle for validity before uploading the resource.
-        if (!m_resourcesPool->isBufferVaild(srcBufferHandle) ||
-            !m_resourcesPool->isBufferVaild(dstBufferHandle)) {
-            throw std::runtime_error("src or dst buffer no vaild");
+        if (!m_resourcesPool->isBufferValid(srcBufferHandle) ||
+            !m_resourcesPool->isBufferValid(dstBufferHandle)) {
+            WJ_LOG_FATAL("src or dst buffer no valid");
         }
         m_upload->uploadBuffer(m_resourcesPool->getBuffer(srcBufferHandle),
                               m_resourcesPool->getBuffer(dstBufferHandle),
@@ -146,7 +168,7 @@ namespace RHI {
     std::optional<Frame> RenderContext::begin() {
         // At the start of each frame, 
         // free the resources in the deferred deletion queue that are safe to release.
-        m_deferedDeleter->deferedDeletion(m_device->get(),
+        m_deferredDeleter->deferredDeletion(m_device->get(),
                                         m_frameSync->timelineSemaphore());
         // Acquire the next image and claim this frame's slot/value. A nullopt means
         // acquire failed, so the swapchain need be recreated
@@ -175,9 +197,14 @@ namespace RHI {
         return m_frameSync->frameEnd(frame, *m_swapchain);
     }
 
-    void RenderContext::destoryBuffer(BufferHandle bufferHandle) {
+    void RenderContext::destroyBuffer(BufferHandle bufferHandle) {
 
-        m_resourcesPool->destoryBuffer(bufferHandle,
+        m_resourcesPool->destroyBuffer(bufferHandle,
                                       m_frameSync->currentTimelineValue());
+    }
+
+    void RenderContext::destroyTexture(TextureHandle textureHandle)
+    {
+        m_resourcesPool->destroyTexture(textureHandle, m_frameSync->currentTimelineValue());
     }
 } // namespace RHI

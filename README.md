@@ -13,6 +13,9 @@
 ## Shader与资源间的管理方案
 	思路见 [docs/Bindless-Layout.md](docs/Bindless-Layout.md)
 
+## RHI层
+    对Vulkan的封装，提供简单的接口，资源句柄化，减少模块间耦合
+    详细见 [docs/RHIDesign.md](docs/RHIDesign.md)
 
 ```
  ├─wRendererj

@@ -1,0 +1,43 @@
+#pragma once
+#include <GLFW/glfw3.h>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../RHI/RHITypes.h"
+
+namespace wrj {
+	class Input;
+
+	class WindowManager
+	{
+	public:
+		WindowManager(std::uint32_t width, std::uint32_t height);
+		~WindowManager();
+		WindowManager(const WindowManager& otherWindowManager) = delete;
+		WindowManager& operator=(const WindowManager& otherWindowManager) = delete;
+		WindowManager(WindowManager&& otherWindowManager) = delete;
+		WindowManager& operator=(WindowManager&& otherWindowManager) = delete;
+
+		// 初始化窗口，传递给 Vulkan 的原生资源和扩展列表必须在窗口创建之后才能获取
+		void createWindow();
+		const RHI::NativeResources getNativeResources() const;
+		const std::vector<std::string> getRequiredInstanceExtensions() const;
+
+		Input& input();
+		const Input& input() const;
+
+		const bool windowShouldClose() const;
+		void pollEvents() const;
+		const RHI::Extent2D getFramebufferSize() const;
+		void waitEvents() const;
+
+	private:
+		std::uint32_t m_width{ 0 };
+		std::uint32_t m_height{ 0 };
+		bool m_isWindowCreated{ false };
+		GLFWwindow* m_window{ nullptr };
+		std::unique_ptr<Input> m_input;
+	};
+}

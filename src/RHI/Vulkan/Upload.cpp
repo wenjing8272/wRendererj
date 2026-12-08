@@ -1,6 +1,7 @@
 #include"Upload.h"
-#include"../Log.h"
 #include"common.hpp"
+
+#include<Logger.h>
 
 #include<stdexcept>
 
@@ -18,7 +19,7 @@ namespace RHI {
 
 			if(vkAllocateCommandBuffers(m_device, &transferCommandInfo, &m_transferCommandBuffer) != VK_SUCCESS)
 			{
-				throw std::runtime_error("Failed to allocate command buffer");
+				WJ_LOG_FATAL("Failed to allocate command buffer");
 			}
 			DebugName::set(m_transferCommandBuffer,"transferCommandBuffer");
 
@@ -33,21 +34,21 @@ namespace RHI {
 
 			if(vkCreateSemaphore(m_device, &semaphoreInfo, nullptr, &m_transferCompletedSemaphore) != VK_SUCCESS)
 			{
-				throw std::runtime_error("Failed to create transfer completed semaphore");
+				WJ_LOG_FATAL("Failed to create transfer completed semaphore");
 			}
 			DebugName::set(m_transferCompletedSemaphore,"transferCompletedSemaphore");
 		}
 		catch(...)
 		{
-			destory();
+			destroy();
 			throw;
 		}
 	}
 	Upload::~Upload()
 	{
-		destory();
+		destroy();
 	}
-	void Upload::destory()
+	void Upload::destroy()
 	{
 		if(m_transferCompletedSemaphore != VK_NULL_HANDLE)
 		{
@@ -66,7 +67,7 @@ namespace RHI {
  		// individually. Before a command buffer is reused, it must be reset.
 		if(vkResetCommandBuffer(m_transferCommandBuffer,0) != VK_SUCCESS)
 		{
-			LOG_WARN("failed to reset command buffer");
+
 		}
 
 		//Configure begin info 
@@ -92,7 +93,7 @@ namespace RHI {
 		//Submit transition command
 		if(vkQueueSubmit2(m_transferQueue, 1, &submitInfo, VK_NULL_HANDLE) != VK_SUCCESS)
 		{
-			throw std::runtime_error("Failed to upload resources");
+			WJ_LOG_FATAL("Failed to upload resources");
 		}
 		vkQueueWaitIdle(m_transferQueue);
 	}

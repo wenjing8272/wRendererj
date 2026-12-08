@@ -1,5 +1,5 @@
 #pragma once
-#include "../Types.h"
+#include "RHITypes.h"
 
 #include <VkBootstrap.h>
 #include <vulkan/vulkan.h>

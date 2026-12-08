@@ -1,7 +1,7 @@
 #pragma once
 #include<vulkan/vulkan.h>
-#include"../Types.h"
-#include"../Log.h"
+#include"RHITypes.h"
+#include<Logger.h>
 
 #include<vector>
 
@@ -9,6 +9,9 @@ namespace RHI {
 
 	//Transfer user to vulkan 
 	VkBufferUsageFlags userToVK(BufferUsage bufferUsage);
+	VkImageUsageFlags userToVK(TextureUsage textureUsage);
+	VkImageAspectFlags userToVK(AspectFlags aspectFlags);
+	VkShaderStageFlags userToVK(ShaderStage shaderStage);
 	VkMemoryPropertyFlags userToVK(MemoryProperty memoryUsage);
 	VkFormat userToVK(Format format);
 	VkPrimitiveTopology userToVK(PrimitiveTopology topology);
@@ -16,6 +19,14 @@ namespace RHI {
 	VkCullModeFlags userToVK(CullMode cullMode);
 	VkFrontFace userToVK(FrontFace frontFace);
 	VkSampleCountFlagBits userToVK(SampleCount sampleCount);
+	VkFilter userToVK(Filter filter);
+	VkSamplerMipmapMode userToVK(SamplerMipmapMode mipmapMode);
+	VkSamplerAddressMode userToVK(SamplerAddressMode addressMode);
+	VkCompareOp userToVK(CompareOp compareOp);
+	VkBorderColor userToVK(BorderColor borderColor);
+	VkImageTiling userToVK(ImageTiling tiling);
+	VkImageType userToVK(ImageType imageType);
+	VkImageViewType userToVK(ImageViewType viewType);
 	VkBool32 userBoolToVK(bool user);
 
 	//Configure debug name tool class
@@ -26,19 +37,37 @@ namespace RHI {
 		DebugName& operator=(const DebugName& otherSetDebugName) = delete;
 
 		//template instantiation to automatic deduction VkObjectType
-		template<class T>struct VkObjectStairts;
-		template<>struct VkObjectStairts<VkPipeline> {
+		template<class T>struct VkObjectTraits;
+		template<>struct VkObjectTraits<VkBuffer> {
+			static constexpr VkObjectType Value = VK_OBJECT_TYPE_BUFFER;
+		};
+		template<>struct VkObjectTraits<VkPipeline> {
 			static constexpr VkObjectType Value = VK_OBJECT_TYPE_PIPELINE;
 		};
-		template<>struct VkObjectStairts<VkPipelineLayout> {
+		template<>struct VkObjectTraits<VkPipelineLayout> {
 			static constexpr VkObjectType Value = VK_OBJECT_TYPE_PIPELINE_LAYOUT;
 		};
-		template<>struct VkObjectStairts<VkSemaphore>{
+		template<>struct VkObjectTraits<VkSemaphore>{
 			static constexpr VkObjectType Value = VK_OBJECT_TYPE_SEMAPHORE;
 		};
-		template<>struct VkObjectStairts<VkCommandBuffer>
+		template<>struct VkObjectTraits<VkCommandBuffer>
 		{
 			static constexpr VkObjectType Value = VK_OBJECT_TYPE_COMMAND_BUFFER;
+		};
+		template<>struct VkObjectTraits<VkDescriptorSetLayout> {
+			static constexpr VkObjectType Value = VK_OBJECT_TYPE_DESCRIPTOR_SET_LAYOUT;
+		};
+		template<>struct VkObjectTraits<VkDescriptorPool> {
+			static constexpr VkObjectType Value = VK_OBJECT_TYPE_DESCRIPTOR_POOL;
+		};
+		template<>struct VkObjectTraits<VkSampler> {
+			static constexpr VkObjectType Value = VK_OBJECT_TYPE_SAMPLER;
+		};
+		template<>struct VkObjectTraits<VkImage> {
+			static constexpr VkObjectType Value = VK_OBJECT_TYPE_IMAGE;
+		};
+		template<>struct VkObjectTraits<VkImageView> {
+			static constexpr VkObjectType Value = VK_OBJECT_TYPE_IMAGE_VIEW;
 		};
 
 		//Init tool class 
@@ -49,7 +78,7 @@ namespace RHI {
 			m_vkSetDebugUtilsObjectNameEXT = reinterpret_cast<PFN_vkSetDebugUtilsObjectNameEXT>(vkGetDeviceProcAddr(device, "vkSetDebugUtilsObjectNameEXT"));
 			if (m_vkSetDebugUtilsObjectNameEXT == nullptr)
 			{
-				LOG_WARN("no use m_vkSetDebugUtilsObjectNameEXT");
+				WJ_LOG_INFO("no use m_vkSetDebugUtilsObjectNameEXT");
 			}
 #else
 			(void)device;
@@ -69,7 +98,7 @@ namespace RHI {
 
 			VkDebugUtilsObjectNameInfoEXT info{ VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT };
 			info.objectHandle = reinterpret_cast<std::uint64_t>(handle);
-			info.objectType = VkObjectStairts<vkHandle>::Value;
+			info.objectType = VkObjectTraits<vkHandle>::Value;
 			info.pObjectName = debugName;
 
 			m_vkSetDebugUtilsObjectNameEXT(m_device, &info);

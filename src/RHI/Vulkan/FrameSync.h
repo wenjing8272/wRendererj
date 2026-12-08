@@ -1,6 +1,7 @@
 #pragma once
 #include"RenderConfig.h"
 #include<vulkan/vulkan.h>
+#include<DescriptorLayout.h>
 
 #include<vector>
 #include<array>
@@ -25,11 +26,11 @@ namespace RHI {
 		VkSemaphore timelineSemaphore() const { return m_graphicsSemaphore; }
 	private:
 		const bool waitTimeline(std::uint64_t value)const;
-		void destory();
+		void destroy();
 		struct Slot
 		{
 			std::uint32_t retire{ 0 };
-			VkSemaphore acquied{ VK_NULL_HANDLE };
+			VkSemaphore acquired{ VK_NULL_HANDLE };
 		};
 		std::array<Slot,MAX_FRAMES_IN_FLIGHT> m_imageAvailableSemaphores;
 		VkSemaphore m_graphicsSemaphore = VK_NULL_HANDLE;
