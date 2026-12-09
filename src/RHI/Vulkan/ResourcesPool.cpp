@@ -136,7 +136,7 @@ namespace RHI {
 			bindlessSetAllocateInfo.descriptorSetCount = 1;
 			bindlessSetAllocateInfo.pSetLayouts = bindlessSetLayouts.data();
 
-			if (vkAllocateDescriptorSets(m_device, &bindlessSetAllocateInfo, &bindlessDescriptorSets) != VK_SUCCESS)
+			if (vkAllocateDescriptorSets(m_device, &bindlessSetAllocateInfo, &bindlessDescriptorSet) != VK_SUCCESS)
 			{
 				WJ_LOG_ERROR("Failed to create bindless set");
 			}
@@ -331,6 +331,8 @@ namespace RHI {
 		VkImageCreateInfo imageInfo{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
 		imageInfo.extent = { .width = textureRes.extent.width,.height = textureRes.extent.height,.depth = textureRes.depth };
 		imageInfo.tiling = userToVK(textureRes.tiling);
+		imageInfo.format = userToVK(textureRes.format);
+		imageInfo.samples = userToVK(textureRes.sample);
 		imageInfo.arrayLayers = textureRes.numLayer;
 		imageInfo.mipLevels = textureRes.numMip;
 		imageInfo.imageType = userToVK(textureRes.dimension);
@@ -513,7 +515,7 @@ namespace RHI {
 		writeSampler.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
 		writeSampler.dstArrayElement = 0;
 		writeSampler.dstBinding = samplerBinding;
-		writeSampler.dstSet = bindlessDescriptorSets;
+		writeSampler.dstSet = bindlessDescriptorSet;
 		writeSampler.pImageInfo = &samplerInfo;
 		writeSets[writeCount++] = writeSampler;
 
@@ -537,7 +539,7 @@ namespace RHI {
 		writeTexture.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
 		writeTexture.dstArrayElement = 0;
 		writeTexture.dstBinding = textureBinding;
-		writeTexture.dstSet = bindlessDescriptorSets;
+		writeTexture.dstSet = bindlessDescriptorSet;
 		writeTexture.pImageInfo = textureInfos.data();
 		writeSets[writeCount++] = writeTexture;
 

@@ -2,10 +2,10 @@
 #include<tiny_gltf.h>
 #include<ktx.h>
 #include<stb_image.h>
-
 #include<Logger.h>
 
 #include<filesystem>
+#include<utility>
 
 namespace Scene {
 	SceneManager::SceneManager()
@@ -227,6 +227,31 @@ namespace Scene {
 				meshData.submeshes.emplace_back(submesh);
 			}
 			meshes.emplace_back(meshData);
+		}
+
+		textures.resize(model.images.size());
+		for (const auto& material : model.materials)
+		{
+			if (int metallicRoughness = material.pbrMetallicRoughness.metallicRoughnessTexture.index;metallicRoughness != -1)
+			{
+				textures[model.textures[metallicRoughness].source].isSrgb = false;
+			}
+			if (int normalIndex = material.normalTexture.index;normalIndex != -1)
+			{
+				textures[model.textures[normalIndex].source].isSrgb = false;
+			}
+			if (int occlusion = material.occlusionTexture.index;occlusion != -1)
+			{
+				textures[model.textures[occlusion].source].isSrgb = false;
+			}
+		}
+		for (std::size_t i = 0;i < model.images.size();++i)
+		{
+			auto& tex = textures[i];
+			tex.width = model.images[i].width;
+			tex.height = model.images[i].height;
+			tex.name = std::move(model.images[i].name);
+			tex.texData = std::move(model.images[i].image);
 		}
 		return true;
 	}

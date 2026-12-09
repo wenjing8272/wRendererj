@@ -143,7 +143,10 @@ namespace RHI {
 	bool RenderContext::createTexture(TextureResource& textureRes) {
 		return m_resourcesPool->createTexture(textureRes);
 	}
-
+    bool RenderContext::uploadTexture(BufferHandle bufferHandle, const TextureResource& textureResource)
+    {
+        return m_upload->copyBufferToImage(bufferHandle, textureResource);
+    }
     void RenderContext::copyBuffer(BufferHandle copyBuffer, const void *data,
                                   std::uint64_t dataSize) {
         m_resourcesPool->copyBuffer(copyBuffer, data, dataSize);

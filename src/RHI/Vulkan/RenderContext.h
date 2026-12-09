@@ -52,6 +52,7 @@ namespace RHI {
 		PipelineHandle createGraphicsPipeline(const GraphicsPipeline& pipelineRes);
 
 		bool createTexture(TextureResource& textureRes);
+		bool uploadTexture(BufferHandle bufferHandle, const TextureResource& textureResource);
 		void destroyTexture(TextureHandle textureHandle);
 
 		void destroyBuffer(BufferHandle bufferHandle);

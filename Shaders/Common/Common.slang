@@ -23,7 +23,7 @@ struct ss
 
 [[vk::binding(0, 0)]]ConstantBuffer<UniformBuffer> ub;
 
-[[vk::binding(0,1)]]SamplerState gSampler[MAX_SAMPLES];
+[[vk::binding(0,1)]]SamplerState gSamplers[MAX_SAMPLES];
 
 [[vk::binding(1,1)]]Texture2D gTextures[MAX_TEXTURES];
 

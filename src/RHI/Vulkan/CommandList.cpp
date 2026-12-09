@@ -58,10 +58,12 @@ namespace RHI {
 		vkCmdBindPipeline(m_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
 			m_pipelineCache->getPipeline(pipelineHandle));
 	}
-	void CommandList::bindFrameDescriptorSet(std::uint32_t frameIndex)
+	void CommandList::bindDescriptorSet(std::uint32_t frameIndex)
 	{
 		const auto frameSet = m_resources->getFrameSet(frameIndex);
-		vkCmdBindDescriptorSets(m_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineCache->getPipelineLayout(), 0, 1, &frameSet, 0, nullptr);
+		const auto bindlessSet = m_resources->getBindlessSet();
+		VkDescriptorSet sets[2] = { frameSet,bindlessSet };
+		vkCmdBindDescriptorSets(m_commandBuffer, VK_PIPELINE_BIND_POINT_GRAPHICS, m_pipelineCache->getPipelineLayout(), 0, 2, sets, 0, nullptr);
 	}
 	void CommandList::setViewport(Viewport viewport)
 	{

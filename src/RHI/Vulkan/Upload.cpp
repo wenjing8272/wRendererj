@@ -186,11 +186,18 @@ namespace RHI {
 		);
 
 		//Layout transition image from VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL to VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+		/*
+		* @param1 command buffer
+		* @param2 image
+		* @param3 range
+		* @param4 src image layout
+		* @param5 dst image layout
+		*/
 		recordImageTransition(
 			m_transferCommandBuffer, image, range,
 			VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
 			VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
-			VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+			VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_NONE);
 
 		vkEndCommandBuffer(m_transferCommandBuffer);
 

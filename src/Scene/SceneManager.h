@@ -43,6 +43,15 @@ namespace Scene {
 		std::vector<Submesh> submeshes;
 	};
 
+	struct TextureData
+	{
+		std::uint32_t width{ 0 };
+		std::uint32_t height{ 0 };
+		std::string name = "";
+		bool isSrgb{ true };
+		std::vector<std::uint8_t> texData;
+	};
+
 	class SceneManager {
 	public:
 		SceneManager();
@@ -64,11 +73,13 @@ namespace Scene {
         void* getIndexData();
 
 		const std::vector<MeshData>& getMesh()const { return meshes; }
+
+		const std::vector<TextureData>& getTextures()const { return textures; }
 	private:
 
 		std::vector<std::uint32_t> m_indices;
 		std::vector<MeshData> meshes;
 
-		std::vector<RHI::TextureResource> textures;
+		std::vector<TextureData> textures;
 	};
 }

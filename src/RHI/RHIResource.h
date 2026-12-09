@@ -17,9 +17,11 @@ namespace RHI {
 
 		MemoryProperty property{ MemoryProperty::DeviceLocal };
 
-		Format format{ Format::B8G8R8A8_SRGB };
+		Format format{ Format::R8G8B8A8_SRGB };
 
 		AspectFlags aspect{ AspectFlags::Color };
+
+		SampleCount sample{ SampleCount::e1 };
 
 		std::uint32_t numMip{ 1 };
 
@@ -31,7 +33,7 @@ namespace RHI {
 
 		Offset2D offset{};
 
-		std::uint32_t bufferOffset{ 0 };
+		std::uint64_t bufferOffset{ 0 };
 
 		const char* debugName{ "texture" };
 	};

@@ -13,6 +13,6 @@ VSOutput mainVert(VSInput input)
 [shader("fragment")]
 float4 mainFrag(VSOutput inFrag):SV_Target
 {
-	float3 n = normalize(inFrag.normal);
-	return float4(0.5 * n + 0.5,1.0);
+	float3 albedo = gTextures[0].Sample(gSamplers[0],inFrag.uv).rgb;
+	return float4(albedo,1.0f);
 }

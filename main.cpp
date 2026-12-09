@@ -130,9 +130,36 @@ int main()
 		{
 			WJ_LOG_ERROR("Failed to create sampler");
 		}
-		RHI::TextureResource texture{};
+		const auto& textures = manager.getTextures();
+		for (const auto& texture : textures)
+		{
+			WJ_LOG_INFO("texture width: {},texture height: {},texture name: {}", texture.width, texture.height, texture.name);
+		}
 
-		if (!renderContext.writeTextureDescriptor({texture}, sampler))
+		std::vector<RHI::TextureResource> gTextures;
+		gTextures.resize(textures.size());
+		for (std::size_t i = 0;i < textures.size();++i)
+		{
+			RHI::BufferResource textureBuffer{
+				.size = textures[i].width * textures[i].height * 4,
+				.usage = RHI::BufferUsage::TransferSrc,
+				.property = RHI::MemoryProperty::HostVisible,
+				.debugName = "texture buffer"
+			};
+			renderContext.createBuffer(textureBuffer);
+			renderContext.copyBuffer(textureBuffer.handle, textures[i].texData.data(), textures[i].width * textures[i].height * 4);
+			auto& gTexture = gTextures[i];
+			gTexture.extent = { textures[i].width,textures[i].height };
+			if (!textures[i].isSrgb)
+			{
+				gTexture.format = RHI::Format::R8G8B8A8_UNorm;
+			}
+			gTexture.usage = RHI::TextureUsage::Sampled | RHI::TextureUsage::TransferDst;
+			renderContext.createTexture(gTexture);
+			renderContext.uploadTexture(textureBuffer.handle, gTexture);
+		}
+
+		if (!renderContext.writeTextureDescriptor(gTextures, sampler))
 		{
 			WJ_LOG_ERROR("write texture descriptor failed");
 		}
@@ -202,7 +229,7 @@ int main()
 			memcpy(uniformBuffers[frame->frameIndex].mapped, &ubo, sizeof(UniformBuffer));
 			frame->commandList->beginRendering(frame->image, frame->imageView, frame->area);
 			frame->commandList->bindPipeline(pipelineHandle);
-			frame->commandList->bindFrameDescriptorSet(frame->frameIndex);
+			frame->commandList->bindDescriptorSet(frame->frameIndex);
 			frame->commandList->setViewport({ .x = 0.0f,.y = 0.0f,.width = static_cast<float>(frame->area.extent.width),.height = static_cast<float>(frame->area.extent.height),.minDepth = 0.0f,.maxDepth = 1.0f });
 			frame->commandList->setScissor({ .offset = {0,0},.extent = frame->area.extent });
 			frame->commandList->bindVertexBuffer(vertexBuffer.handle);

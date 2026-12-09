@@ -10,7 +10,5 @@ namespace RHI {
 		PipelineType pipelineType{};
 
 		TextureResource textureRes{};
-
-
 	};
 }

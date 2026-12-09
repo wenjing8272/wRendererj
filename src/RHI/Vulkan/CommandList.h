@@ -25,7 +25,7 @@ namespace RHI {
 		void begin();
 		void beginRendering(VkImage image, VkImageView imageView, Area2D renderArea);
 		void bindPipeline(PipelineHandle pipelineHandle);
-		void bindFrameDescriptorSet(std::uint32_t frameIndex);
+		void bindDescriptorSet(std::uint32_t frameIndex);
 		void setViewport(Viewport viewport);
 		void setScissor(Area2D area);
 		void bindVertexBuffer(BufferHandle bufferHandle);

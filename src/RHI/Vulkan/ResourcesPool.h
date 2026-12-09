@@ -78,6 +78,7 @@ namespace RHI {
 		const VkPushConstantRange& getPushRange()const { return pushRange; }
 
 		const VkDescriptorSet getFrameSet(std::uint32_t frameIndex) { return frameDescriptorSet[frameIndex]; }
+		const VkDescriptorSet getBindlessSet()const { return bindlessDescriptorSet; }
 	private:
 		void destroy();
 		VkDescriptorType JSONToVK(const std::string& type);
@@ -96,7 +97,7 @@ namespace RHI {
 
 		VkDescriptorPool descriptorPool{ VK_NULL_HANDLE };
 		std::vector<VkDescriptorSet> frameDescriptorSet{ VK_NULL_HANDLE };
-		VkDescriptorSet bindlessDescriptorSets{ VK_NULL_HANDLE };
+		VkDescriptorSet bindlessDescriptorSet{ VK_NULL_HANDLE };
 		
 
 		std::vector<BufferRecord> m_buffers;
