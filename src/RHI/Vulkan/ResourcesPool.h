@@ -43,7 +43,9 @@ namespace RHI {
 			VkCommandPool commandPool,
 			VkQueue graphicsQueue,
 			VmaAllocator allocator,
-			DeferredDeleter& deferredDeleter);
+			DeferredDeleter& deferredDeleter,
+			std::uint32_t graphicsFamily,
+			std::uint32_t transferFamily);
 		~ResourcesPool();
 
 		bool createBuffer(BufferResource& bufferRes);
@@ -58,6 +60,8 @@ namespace RHI {
 
 		bool isSamplerValid(SamplerHandle samplerHandle);
 		bool isTextureValid(TextureHandle textureHandle);
+
+		VkImage getTexture(TextureHandle textureHandle)const { return m_images[textureHandle.index].image; }
 		// retireValue：GPU 时间线上该资源最后一次被使用的那一帧的 signal 值。
 		// 立即让句柄失效，实际销毁延迟到时间线越过该值。
 		void destroyBuffer(BufferHandle bufferHandle, std::uint64_t retireValue);
@@ -69,8 +73,6 @@ namespace RHI {
 		bool writeTextureDescriptor(const std::vector<TextureResource>& textures, const SamplerResource& sampler);
 
 		void copyBuffer(BufferHandle copyBuffer, const void* data, VkDeviceSize dataSize);
-		void transitionImageLayout(VkImage image, VkFormat format, VkImageLayout oldLayout, VkImageLayout newLayout);
-		void copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height);
 
 		const std::vector<VkDescriptorSetLayout>& getSetLayouts()const { return setLayouts; }
 		const VkPushConstantRange& getPushRange()const { return pushRange; }
@@ -85,12 +87,16 @@ namespace RHI {
 		VmaAllocator m_allocator{ VK_NULL_HANDLE };
 		DeferredDeleter* m_deferredDeleter{ nullptr };
 
+		// device-local 资源由 graphics 与 transfer 两个族共享；同族时退回 EXCLUSIVE
+		std::uint32_t m_families[2]{ 0, 0 };
+		bool m_concurrent{ false };
+
 		std::vector<VkDescriptorSetLayout> setLayouts;
 		VkPushConstantRange pushRange;
 
 		VkDescriptorPool descriptorPool{ VK_NULL_HANDLE };
 		std::vector<VkDescriptorSet> frameDescriptorSet{ VK_NULL_HANDLE };
-		std::vector<VkDescriptorSet> bindlessDescriptorSets{ VK_NULL_HANDLE };
+		VkDescriptorSet bindlessDescriptorSets{ VK_NULL_HANDLE };
 		
 
 		std::vector<BufferRecord> m_buffers;

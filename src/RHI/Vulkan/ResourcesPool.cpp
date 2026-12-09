@@ -9,71 +9,24 @@
 #include<cassert>
 #include<stdexcept>
 #include<fstream>
+#include<array>
 
 namespace RHI {
-
-	using json = nlohmann::json;
 	//Device::Device
-	ResourcesPool::ResourcesPool(VkDevice device, 
-								 VkCommandPool commandPool, 
+	ResourcesPool::ResourcesPool(VkDevice device,
+								 VkCommandPool commandPool,
 								 VkQueue graphicsQueue,
 								 VmaAllocator allocator,
-								 DeferredDeleter& deferredDeleter):
+								 DeferredDeleter& deferredDeleter,
+								 std::uint32_t graphicsFamily,
+								 std::uint32_t transferFamily):
 	m_device(device),m_commandPool(commandPool),m_graphicsQueue(graphicsQueue),m_allocator(allocator),
-	m_deferredDeleter(&deferredDeleter)
+	m_deferredDeleter(&deferredDeleter),
+	m_families{ graphicsFamily, transferFamily },
+	m_concurrent(graphicsFamily != transferFamily)
 	{
 		try 
 		{
-			std::ifstream file("Shaders/Common.json");
-			assert(file.is_open() && "failed to open shader reflect json file");
-			json root = json::parse(file);
-
-			const json& params = root.at("parameters");
-
-			std::unordered_map<std::uint32_t, std::vector<VkDescriptorSetLayoutBinding>> descriptorSetLayouts;
-
-			//for (const auto& param : params)
-			//{
-			//	std::string name = param.at("name").get<std::string>();
-
-			//	const auto& binding = param.at("binding");
-			//	const std::string kind = binding.at("kind").get<std::string>();
-			//	if (kind == "pushConstantBuffer")
-			//	{
-			//		std::cout << "push constant buffer" << '\n';
-			//	}
-			//	else if (kind == "descriptorTableSlot")
-			//	{
-			//		std::cout << "descriptor table slot" << '\n';
-			//		VkDescriptorSetLayoutBinding layoutBinding{};
-			//		layoutBinding.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
-			//		layoutBinding.binding = binding.at("index").get<std::uint32_t>();
-			//		layoutBinding.descriptorCount = binding.value("count", 1);
-			//		layoutBinding.descriptorType = JSONToVK(param.at("type").at("kind").get<std::string>());
-
-			//		std::uint32_t set = binding.value("space", 0);
-			//		descriptorSetLayouts[set].push_back(layoutBinding);
-			//	}
-			//	else
-			//	{
-			//		std::cout << "shader reflect json kind: " << kind << '\n';
-			//	}
-			//}
-
-			//for (const auto& i : descriptorSetLayouts)
-			//{
-			//	VkDescriptorSetLayoutCreateInfo setLayoutInfo{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
-			//	setLayoutInfo.bindingCount = static_cast<std::uint32_t>(i.second.size());
-			//	setLayoutInfo.pBindings = i.second.data();
-
-			//	auto& setLayout = m_setLayouts.emplace_back();
-			//	if (vkCreateDescriptorSetLayout(m_device, &setLayoutInfo, nullptr, &setLayout) != VK_SUCCESS)
-			//	{
-			//		throw std::runtime_error("Failed to create descriptor set layout");
-			//	}
-			//	DebugName::set(setLayout, "set layout");
-			//}
-
 			setLayouts.resize(2);
 			assert(setLayouts.size() == 2);
 			VkDescriptorSetLayoutBinding frameBindingInfo{};
@@ -99,14 +52,14 @@ namespace RHI {
 			bindlessInfo.resize(bindingNum);
 			auto& samplerBindingInfo = bindlessInfo[samplerBinding];
 			samplerBindingInfo.binding = samplerBinding;
-			samplerBindingInfo.descriptorCount = 1;
-			samplerBindingInfo.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+			samplerBindingInfo.descriptorCount = MAX_SAMPLERS;
+			samplerBindingInfo.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
 			samplerBindingInfo.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 
 			auto& textureBindingInfo = bindlessInfo[textureBinding];
 			textureBindingInfo.binding = textureBinding;
 			textureBindingInfo.descriptorCount = MAX_TEXTURES;
-			textureBindingInfo.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+			textureBindingInfo.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
 			textureBindingInfo.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 
 			auto& materialBindingInfo = bindlessInfo[materialBinding];
@@ -138,12 +91,12 @@ namespace RHI {
 			frameDescriptorSize.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 
 			auto& samplerDescriptorSize = descriptorPoolSizes[samplerBinding + frameBindingNum];
-			samplerDescriptorSize.descriptorCount = MAX_FRAMES_IN_FLIGHT;
-			samplerDescriptorSize.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+			samplerDescriptorSize.descriptorCount = MAX_SAMPLERS;
+			samplerDescriptorSize.type = VK_DESCRIPTOR_TYPE_SAMPLER;
 
 			auto& textureDescriptorSize = descriptorPoolSizes[textureBinding + frameBindingNum];
-			textureDescriptorSize.descriptorCount = MAX_FRAMES_IN_FLIGHT;
-			textureDescriptorSize.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+			textureDescriptorSize.descriptorCount = MAX_TEXTURES;
+			textureDescriptorSize.type = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
 
 			auto& materialDescriptorSize = descriptorPoolSizes[materialBinding + frameBindingNum];
 			materialDescriptorSize.descriptorCount = 1;
@@ -163,6 +116,30 @@ namespace RHI {
 			pushRange.stageFlags = userToVK(inPushConstantRange.stage);
 			pushRange.offset = inPushConstantRange.offset;
 			pushRange.size = inPushConstantRange.size;
+
+			assert(setLayouts.size() == 2);
+			frameDescriptorSet.resize(MAX_FRAMES_IN_FLIGHT);
+			std::vector<VkDescriptorSetLayout> frameSetLayouts(MAX_FRAMES_IN_FLIGHT, setLayouts[setFrame]);
+			VkDescriptorSetAllocateInfo frameSetInfo{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+			frameSetInfo.descriptorPool = descriptorPool;
+			frameSetInfo.descriptorSetCount = MAX_FRAMES_IN_FLIGHT;
+			frameSetInfo.pSetLayouts = frameSetLayouts.data();
+
+			if (vkAllocateDescriptorSets(m_device, &frameSetInfo, frameDescriptorSet.data()) != VK_SUCCESS)
+			{
+				WJ_LOG_ERROR("Failed to allocate frame descriptor sets");
+			}
+
+			std::vector<VkDescriptorSetLayout> bindlessSetLayouts(MAX_FRAMES_IN_FLIGHT, setLayouts[setBindless]);
+			VkDescriptorSetAllocateInfo bindlessSetAllocateInfo{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
+			bindlessSetAllocateInfo.descriptorPool = descriptorPool;
+			bindlessSetAllocateInfo.descriptorSetCount = 1;
+			bindlessSetAllocateInfo.pSetLayouts = bindlessSetLayouts.data();
+
+			if (vkAllocateDescriptorSets(m_device, &bindlessSetAllocateInfo, &bindlessDescriptorSets) != VK_SUCCESS)
+			{
+				WJ_LOG_ERROR("Failed to create bindless set");
+			}
 		}
 		catch (...)
 		{
@@ -230,10 +207,21 @@ namespace RHI {
 		bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
 		bufferInfo.size = bufferRes.size;
 		bufferInfo.usage = userToVK(bufferRes.usage);
-		bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+		const bool deviceLocal = (userToVK(bufferRes.property) & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) != 0;
+		if (deviceLocal && m_concurrent)
+		{
+			bufferInfo.sharingMode = VK_SHARING_MODE_CONCURRENT;
+			bufferInfo.queueFamilyIndexCount = 2;
+			bufferInfo.pQueueFamilyIndices = m_families;
+		}
+		else
+		{
+			bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+		}
 
 		VmaAllocationCreateInfo allocationCreateInfo{};
-		if (userToVK(bufferRes.property) & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
+		if (deviceLocal)
 		{
 			WJ_LOG_DEBUG("device local: {}", index);
 			allocationCreateInfo.usage = VMA_MEMORY_USAGE_AUTO;
@@ -347,7 +335,16 @@ namespace RHI {
 		imageInfo.mipLevels = textureRes.numMip;
 		imageInfo.imageType = userToVK(textureRes.dimension);
 		imageInfo.usage = userToVK(textureRes.usage);
-		imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+		if (m_concurrent)
+		{
+			imageInfo.sharingMode = VK_SHARING_MODE_CONCURRENT;
+			imageInfo.queueFamilyIndexCount = 2;
+			imageInfo.pQueueFamilyIndices = m_families;
+		}
+		else
+		{
+			imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+		}
 
 		VmaAllocationCreateInfo allocationCreateInfo{};
 		if (userToVK(textureRes.property) & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
@@ -468,14 +465,6 @@ namespace RHI {
 	bool ResourcesPool::writeFrameDescriptorSet(const std::vector<UniformBufferResource>& uniformBuffers)
 	{
 		assert(uniformBuffers.size() == MAX_FRAMES_IN_FLIGHT && "uniform size != MAX_FRAMES_IN_FLIGHT");
-		frameDescriptorSet.resize(MAX_FRAMES_IN_FLIGHT);
-		std::vector<VkDescriptorSetLayout> frameSetLayouts(MAX_FRAMES_IN_FLIGHT, setLayouts[setFrame]);
-		VkDescriptorSetAllocateInfo frameSetInfo{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-		frameSetInfo.descriptorPool = descriptorPool;
-		frameSetInfo.descriptorSetCount = MAX_FRAMES_IN_FLIGHT;
-		frameSetInfo.pSetLayouts = frameSetLayouts.data();
-
-		vkAllocateDescriptorSets(m_device, &frameSetInfo, frameDescriptorSet.data());
 
 		for (std::uint32_t i = 0;i < MAX_FRAMES_IN_FLIGHT;++i)
 		{
@@ -506,44 +495,53 @@ namespace RHI {
 
 	bool ResourcesPool::writeTextureDescriptor(const std::vector<TextureResource>& textures, const SamplerResource& sampler)
 	{
-		assert(setLayouts.size() == 2);
-		if (!isSamplerValid(sampler.handle))return false;
-		bindlessDescriptorSets.resize(MAX_FRAMES_IN_FLIGHT);
-		std::vector<VkDescriptorSetLayout> bindlessSetLayouts(MAX_FRAMES_IN_FLIGHT, setLayouts[setBindless]);
-		VkDescriptorSetAllocateInfo bindlessSetInfo{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO };
-		bindlessSetInfo.descriptorPool = descriptorPool;
-		bindlessSetInfo.descriptorSetCount = MAX_FRAMES_IN_FLIGHT;
-		bindlessSetInfo.pSetLayouts = bindlessSetLayouts.data();
-
-		vkAllocateDescriptorSets(m_device, &bindlessSetInfo, bindlessDescriptorSets.data());
-		for (std::uint32_t i = 0;i < MAX_FRAMES_IN_FLIGHT;++i)
-		{
-			std::vector<VkDescriptorImageInfo> textureInfos;
-			for (const auto& texture : textures)
-			{
-				if (!isTextureValid(texture.handle))
-				{
-					return false;
-				}
-				textureInfos.emplace_back(
-					VkDescriptorImageInfo{
-						.sampler = m_samplers[sampler.handle.index].sampler,
-						.imageView = m_images[texture.handle.index].imageView,
-						.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
-					}
-				);
-			}
-
-			VkWriteDescriptorSet writeTexture{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
-			writeTexture.descriptorCount = static_cast<std::uint32_t>(textureInfos.size());
-			writeTexture.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-			writeTexture.dstArrayElement = 1;
-			writeTexture.dstBinding = textureBinding;
-			writeTexture.dstSet = bindlessDescriptorSets[i];
-			writeTexture.pImageInfo = textureInfos.data();
+		std::array<VkWriteDescriptorSet, 2> writeSets;
 		
-			vkUpdateDescriptorSets(m_device, 1, &writeTexture, 0, nullptr);
+		std::uint32_t writeCount = 0;
+
+		if (!isSamplerValid(sampler.handle))
+		{
+			return false;
 		}
+		VkDescriptorImageInfo samplerInfo{
+			.sampler = m_samplers[sampler.handle.index].sampler,
+			.imageView = VK_NULL_HANDLE,
+			.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED
+		};
+		VkWriteDescriptorSet writeSampler{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+		writeSampler.descriptorCount = 1;
+		writeSampler.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
+		writeSampler.dstArrayElement = 0;
+		writeSampler.dstBinding = samplerBinding;
+		writeSampler.dstSet = bindlessDescriptorSets;
+		writeSampler.pImageInfo = &samplerInfo;
+		writeSets[writeCount++] = writeSampler;
+
+		std::vector<VkDescriptorImageInfo> textureInfos;
+		for (const auto& texture : textures)
+		{
+			if (!isTextureValid(texture.handle))
+			{
+				return false;
+			}
+			textureInfos.emplace_back(
+				VkDescriptorImageInfo{
+					.sampler = VK_NULL_HANDLE,
+					.imageView = m_images[texture.handle.index].imageView,
+					.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+				}
+			);
+		}
+		VkWriteDescriptorSet writeTexture{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+		writeTexture.descriptorCount = static_cast<std::uint32_t>(textureInfos.size());
+		writeTexture.descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+		writeTexture.dstArrayElement = 0;
+		writeTexture.dstBinding = textureBinding;
+		writeTexture.dstSet = bindlessDescriptorSets;
+		writeTexture.pImageInfo = textureInfos.data();
+		writeSets[writeCount++] = writeTexture;
+
+		vkUpdateDescriptorSets(m_device, writeCount, writeSets.data(), 0, nullptr);
 
 		return true;
 	}

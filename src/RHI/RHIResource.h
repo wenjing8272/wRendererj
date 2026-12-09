@@ -29,6 +29,10 @@ namespace RHI {
 
 		std::uint32_t depth{ 1 };
 
+		Offset2D offset{};
+
+		std::uint32_t bufferOffset{ 0 };
+
 		const char* debugName{ "texture" };
 	};
 

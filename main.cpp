@@ -125,7 +125,14 @@ int main()
 
 		renderContext.writeFrameDescriptorSet(uniformBuffers);
 
-		if (!renderContext.writeTextureDescriptor({}, {}))
+		RHI::SamplerResource sampler{};
+		if (!renderContext.createSampler(sampler))
+		{
+			WJ_LOG_ERROR("Failed to create sampler");
+		}
+		RHI::TextureResource texture{};
+
+		if (!renderContext.writeTextureDescriptor({texture}, sampler))
 		{
 			WJ_LOG_ERROR("write texture descriptor failed");
 		}

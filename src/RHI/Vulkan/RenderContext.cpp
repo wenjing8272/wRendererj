@@ -71,12 +71,13 @@ namespace RHI {
         // destruction off to the deferred deleter.
         m_resourcesPool = std::make_unique<ResourcesPool>(m_device->get(), m_device->graphics().pool,
                                                     m_device->graphics().handle, m_device->allocator(),
-                                                    *m_deferredDeleter);
+                                                    *m_deferredDeleter,
+                                                    m_device->graphics().family, m_device->transfer().family);
 
         // Upload records its copies on the transfer queue, whose pool was created
         // with the TRANSIENT flag since it only holds short-lived one-shot submits.
         m_upload = std::make_unique<Upload>(m_device->get(), m_device->transfer().pool,
-                                            m_device->transfer().handle);                        
+                                            m_device->transfer().handle,*m_resourcesPool);                        
 
         m_pipelineCache = std::make_unique<PipelineCache>(m_device->get(),m_resourcesPool->getSetLayouts(),m_resourcesPool->getPushRange());
 

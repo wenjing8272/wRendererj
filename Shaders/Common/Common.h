@@ -4,12 +4,15 @@
 #define MAX_SAMPLES 64
 #define MAX_TEXTURES 1080
 
-#define Alignas 
-#ifdef __cplusplus  //main.cpp里面先include<SceneManager.h>，在include<Common.h>，会把cstdint和glm引到用一个翻译单元，这里没有include，cstdint和glm
-#define Alignas alignas(16)
+#ifdef __cplusplus  
+#define ALIGNAS(x) alignas(x)
+#include<cstdint>
+#include<glm/glm.hpp>
 	using float4x4 = glm::mat4x4;
 	using uint32_t = std::uint32_t;
 	using float4 = glm::vec4;
+#else
+#define ALIGNAS(x)
 #endif // __cplusplus
 
 struct PushConstant
@@ -25,7 +28,7 @@ struct UniformBuffer
 	float4 cameraPosition;
 };
 
-struct Alignas Material {
+struct ALIGNAS(16) Material {
 	float4x4 baseColorFactor;
 	float metallicFactor;
 	float roughnessFactor;
