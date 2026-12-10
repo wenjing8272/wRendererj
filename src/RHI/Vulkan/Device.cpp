@@ -30,7 +30,12 @@ namespace RHI {
 				.require_api_version(1, 3, 0)
 				.enable_extensions(instanceExtensions);
 #ifndef NDEBUG
-			instanceBuilder.enable_validation_layers().use_default_debug_messenger();
+			instanceBuilder.enable_validation_layers()
+				.add_validation_feature_enable(VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT)
+				//.add_validation_feature_enable(VK_VALIDATION_FEATURE_ENABLE_GPU_ASSISTED_EXT)
+				//.add_validation_feature_enable(VK_VALIDATION_FEATURE_ENABLE_GPU_ASSISTED_RESERVE_BINDING_SLOT_EXT)
+				//.add_validation_feature_enable(VK_VALIDATION_FEATURE_ENABLE_DEBUG_PRINTF_EXT)
+				.use_default_debug_messenger();
 #endif // !NDEBUG
 			auto instanceResult = instanceBuilder.build();
 			if (!instanceResult) {

@@ -1,7 +1,6 @@
 #include"ResourcesPool.h"
 #include"Common.hpp"
 #include"DeferredDeleter.h"
-#include<nlohmann/json.hpp>
 #include<DescriptorLayout.h>
 
 #include<Logger.h>
@@ -49,7 +48,7 @@ namespace RHI {
 			DebugName::set(frameSetLayout, "frameSetLayout");
 
 			std::vector<VkDescriptorSetLayoutBinding> bindlessInfo;
-			bindlessInfo.resize(bindingNum);
+			bindlessInfo.resize(bindlessNum);
 			auto& samplerBindingInfo = bindlessInfo[samplerBinding];
 			samplerBindingInfo.binding = samplerBinding;
 			samplerBindingInfo.descriptorCount = MAX_SAMPLERS;
@@ -84,7 +83,7 @@ namespace RHI {
 			DebugName::set(bindlessSetLayout, "bindlessSetLayout");
 
 			std::vector<VkDescriptorPoolSize> descriptorPoolSizes;
-			descriptorPoolSizes.resize(bindingNum + frameBindingNum);
+			descriptorPoolSizes.resize(bindlessNum + frameBindingNum);
 
 			auto& frameDescriptorSize = descriptorPoolSizes[frameBinding];
 			frameDescriptorSize.descriptorCount = MAX_FRAMES_IN_FLIGHT;
@@ -495,9 +494,9 @@ namespace RHI {
 		return true;
 	}
 
-	bool ResourcesPool::writeTextureDescriptor(const std::vector<TextureResource>& textures, const SamplerResource& sampler)
+	bool ResourcesPool::writebindlessDescriptorSet(const std::vector<TextureResource>& textures, const SamplerResource& sampler,BufferHandle materialBuffer)
 	{
-		std::array<VkWriteDescriptorSet, 2> writeSets;
+		std::array<VkWriteDescriptorSet, bindlessNum> writeSets;
 		
 		std::uint32_t writeCount = 0;
 
@@ -542,6 +541,24 @@ namespace RHI {
 		writeTexture.dstSet = bindlessDescriptorSet;
 		writeTexture.pImageInfo = textureInfos.data();
 		writeSets[writeCount++] = writeTexture;
+
+		if (!isBufferValid(materialBuffer))
+		{
+			return false;
+		}
+		VkDescriptorBufferInfo materialBufferInfo{
+			.buffer = m_buffers[materialBuffer.index].buffer,
+			.offset = 0,
+			.range = VK_WHOLE_SIZE
+		};
+		VkWriteDescriptorSet writeMaterial{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
+		writeMaterial.descriptorCount = 1;
+		writeMaterial.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+		writeMaterial.dstArrayElement = 0;
+		writeMaterial.dstBinding = materialBinding;
+		writeMaterial.dstSet = bindlessDescriptorSet;
+		writeMaterial.pBufferInfo = &materialBufferInfo;
+		writeSets[writeCount++] = writeMaterial;
 
 		vkUpdateDescriptorSets(m_device, writeCount, writeSets.data(), 0, nullptr);
 

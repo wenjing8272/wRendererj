@@ -32,12 +32,12 @@ namespace RHI {
 	//bindless binding 2
 	constexpr std::uint32_t materialBinding{ 2 };
 	//bindless binding number
-	constexpr std::size_t bindingNum{ 3 };
+	constexpr std::size_t bindlessNum{ 3 };
 	
 	//maximum number of samplers
 	constexpr std::uint32_t MAX_SAMPLERS = 64;
 
 	//maximum number of textures
-	constexpr std::uint32_t MAX_TEXTURES = 1080;
+	constexpr std::uint32_t MAX_TEXTURES = 1024;
 
 }

@@ -8,6 +8,26 @@
 #include<utility>
 
 namespace Scene {
+
+namespace{
+    void loadModelMaterial(const tinygltf::Model& model,std::vector<Material>& materials)
+    {
+        WJ_LOG_INFO("load model materials");
+        for(const auto& material:model.materials)
+        {
+            Material aMaterial{};
+            aMaterial.baseColorFactor = glm::vec4(material.pbrMetallicRoughness.baseColorFactor[0],material.pbrMetallicRoughness.baseColorFactor[1],material.pbrMetallicRoughness.baseColorFactor[2],material.pbrMetallicRoughness.baseColorFactor[3]);
+            aMaterial.roughnessFactor = material.pbrMetallicRoughness.roughnessFactor;
+            aMaterial.metallicFactor = material.pbrMetallicRoughness.metallicFactor;
+            aMaterial.baseColorTexIndex = model.textures[material.pbrMetallicRoughness.baseColorTexture.index].source;
+            aMaterial.metallicRoughnessTexIndex = model.textures[material.pbrMetallicRoughness.metallicRoughnessTexture.index].source;
+            aMaterial.normalTexIndex = model.textures[material.normalTexture.index].source;
+            aMaterial.aoTexIndex = model.textures[material.occlusionTexture.index].source;
+            materials.emplace_back(aMaterial);
+        }
+    }
+}
+
 	SceneManager::SceneManager()
 	{
 		WJ_LOG_DEBUG("scene manager");
@@ -253,6 +273,8 @@ namespace Scene {
 			tex.name = std::move(model.images[i].name);
 			tex.texData = std::move(model.images[i].image);
 		}
+
+        loadModelMaterial(model,materials);
 		return true;
 	}
 }

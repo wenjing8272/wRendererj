@@ -9,14 +9,15 @@
 #include<Camera.h>
 #include<SceneManager.h>
 #include<Logger.h>
+#include<DescriptorLayout.h>
 
-#include <iostream>
-#include<filesystem>
-#include<fstream>
+//#include <iostream>
+//#include<filesystem>
+//#include<fstream>
 #include<vector>
 #include<string>
-#include<unordered_map>
-#include<thread>
+//#include<unordered_map>
+//#include<thread>
 #include<chrono>
 
 struct LoggerGuard {
@@ -125,8 +126,8 @@ int main()
 
 		renderContext.writeFrameDescriptorSet(uniformBuffers);
 
-		RHI::SamplerResource sampler{};
-		if (!renderContext.createSampler(sampler))
+		RHI::SamplerResource gSampler{};
+		if (!renderContext.createSampler(gSampler))
 		{
 			WJ_LOG_ERROR("Failed to create sampler");
 		}
@@ -157,12 +158,54 @@ int main()
 			gTexture.usage = RHI::TextureUsage::Sampled | RHI::TextureUsage::TransferDst;
 			renderContext.createTexture(gTexture);
 			renderContext.uploadTexture(textureBuffer.handle, gTexture);
+
+			renderContext.destroyBuffer(textureBuffer.handle);
 		}
 
-		if (!renderContext.writeTextureDescriptor(gTextures, sampler))
+        const auto& materials = manager.getMaterials();
+
+        RHI::BufferResource statingMatBuffer{
+			.size = static_cast<std::uint64_t>(materials.size() * sizeof(materials[0])),
+            .usage = RHI::BufferUsage::TransferSrc,
+            .property = RHI::MemoryProperty::HostVisible,
+            .debugName = "statingMatBuffer"
+        };
+		if(!renderContext.createBuffer(statingMatBuffer))
+        {
+            WJ_LOG_ERROR("Failed to create statingMatBuffer");
+        }
+        RHI::BufferResource gMaterials{
+			.size = static_cast<std::uint64_t>(materials.size() * sizeof(materials[0])),
+            .usage = RHI::BufferUsage::TransferDst | RHI::BufferUsage::StorageBuffer,
+            .property = RHI::MemoryProperty::DeviceLocal,
+            .debugName = "gMaterial"
+        };
+        if(!renderContext.createBuffer(gMaterials))
+        {
+            WJ_LOG_ERROR("Failed to create gMaterial");
+        }
+
+        renderContext.copyBuffer(statingMatBuffer.handle,materials.data(),static_cast<std::uint64_t>(materials.size() * sizeof(materials[0])));
+        renderContext.uploadBuffer(statingMatBuffer.handle,gMaterials.handle,static_cast<std::uint64_t>(materials.size() * sizeof(materials[0])));
+
+		if (!renderContext.writebindlessDescriptorSet(gTextures, gSampler,gMaterials.handle))
 		{
 			WJ_LOG_ERROR("write texture descriptor failed");
 		}
+        std::vector<RHI::TextureResource> depthTextures;
+        depthTextures.resize(RHI::MAX_FRAMES_IN_FLIGHT);
+        for(std::uint32_t i = 0;i < RHI::MAX_FRAMES_IN_FLIGHT;++i)
+        {
+            auto& depthTexture = depthTextures[i];
+            depthTexture.usage = RHI::TextureUsage::DepthAttachment;
+            depthTexture.format = RHI::Format::D32_SFloat;
+            depthTexture.aspect = RHI::AspectFlags::Depth;
+            depthTexture.extent = initFramebufferSize;
+            if(!renderContext.createTexture(depthTexture))
+            {
+                WJ_LOG_ERROR("Failed to create depth texture");
+            }
+        }
 
 		const auto& input = windowManager.input();
 		Scene::CameraController controller{};
@@ -193,10 +236,20 @@ int main()
 				}
 				WJ_LOG_DEBUG("recreate swapchain");
 				renderContext.recreateSwapchain({ framebufferSize.width, framebufferSize.height });
+				for(std::uint32_t i = 0;i < RHI::MAX_FRAMES_IN_FLIGHT;++i)
+                {
+                    auto& depthTexture = depthTextures[i];
+                    renderContext.destroyTexture(depthTexture.handle);
+				    depthTexture.extent = framebufferSize;
+				    if (!renderContext.createTexture(depthTexture))
+				    {
+					    WJ_LOG_ERROR("Failed to recreate depth texture");
+				    }
+                }
 				swapchainDirty = false;
 			}
 
-			controller.move = glm::vec3{ 0.0f };
+			//controller.move = glm::vec3{ 0.0f };
 			controller.deltaTime = deltaT;
 			controller.height = framebufferSize.height;
 			controller.width = framebufferSize.width;
@@ -227,7 +280,7 @@ int main()
 				continue;
 			}
 			memcpy(uniformBuffers[frame->frameIndex].mapped, &ubo, sizeof(UniformBuffer));
-			frame->commandList->beginRendering(frame->image, frame->imageView, frame->area);
+			frame->commandList->beginRendering(frame->image, frame->imageView, frame->area,depthTextures[frame->frameIndex].handle);
 			frame->commandList->bindPipeline(pipelineHandle);
 			frame->commandList->bindDescriptorSet(frame->frameIndex);
 			frame->commandList->setViewport({ .x = 0.0f,.y = 0.0f,.width = static_cast<float>(frame->area.extent.width),.height = static_cast<float>(frame->area.extent.height),.minDepth = 0.0f,.maxDepth = 1.0f });

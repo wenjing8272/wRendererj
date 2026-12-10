@@ -23,7 +23,7 @@ namespace RHI {
 		CommandList& operator=(CommandList&& otherCommandList) = delete;
 
 		void begin();
-		void beginRendering(VkImage image, VkImageView imageView, Area2D renderArea);
+		void beginRendering(VkImage image, VkImageView imageView, Area2D renderArea,TextureHandle depthTexture);
 		void bindPipeline(PipelineHandle pipelineHandle);
 		void bindDescriptorSet(std::uint32_t frameIndex);
 		void setViewport(Viewport viewport);

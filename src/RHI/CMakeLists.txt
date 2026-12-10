@@ -27,14 +27,12 @@ add_library(RHI STATIC
     RHIResource.h
 )
 
-include(FetchContent)
-FetchContent_Declare(json
-    URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
-    DOWNLOAD_EXTRACT_TIMESTAMP true
-)
-FetchContent_MakeAvailable(json)
- 
-target_link_libraries(RHI PRIVATE nlohmann_json::nlohmann_json)
+# include(FetchContent)
+# FetchContent_Declare(json
+#     URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
+#     DOWNLOAD_EXTRACT_TIMESTAMP true
+# )
+# FetchContent_MakeAvailable(json)
 
 target_include_directories(RHI PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(RHI PUBLIC

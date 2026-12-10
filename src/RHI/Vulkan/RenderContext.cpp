@@ -131,9 +131,9 @@ namespace RHI {
     {
         return m_resourcesPool->writeFrameDescriptorSet(uniformBuffers);
     }
-    bool RenderContext::writeTextureDescriptor(const std::vector<TextureResource>& textures, const SamplerResource& sampler)
+    bool RenderContext::writebindlessDescriptorSet(const std::vector<TextureResource>& textures, const SamplerResource& sampler, BufferHandle materialBuffer)
     {
-        return m_resourcesPool->writeTextureDescriptor(textures, sampler);
+        return m_resourcesPool->writebindlessDescriptorSet(textures, sampler,materialBuffer);
     }
 
 	bool RenderContext::createSampler(SamplerResource& samplerRes) {

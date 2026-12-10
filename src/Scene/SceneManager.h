@@ -73,13 +73,15 @@ namespace Scene {
         void* getIndexData();
 
 		const std::vector<MeshData>& getMesh()const { return meshes; }
-
 		const std::vector<TextureData>& getTextures()const { return textures; }
+        const std::vector<Material>& getMaterials()const{return materials;}
 	private:
 
 		std::vector<std::uint32_t> m_indices;
 		std::vector<MeshData> meshes;
 
 		std::vector<TextureData> textures;
+
+        std::vector<Material> materials;
 	};
 }

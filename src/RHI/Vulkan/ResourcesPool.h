@@ -62,6 +62,7 @@ namespace RHI {
 		bool isTextureValid(TextureHandle textureHandle);
 
 		VkImage getTexture(TextureHandle textureHandle)const { return m_images[textureHandle.index].image; }
+		VkImageView getTextureView(TextureHandle textureHandle)const { return m_images[textureHandle.index].imageView; }
 		// retireValue：GPU 时间线上该资源最后一次被使用的那一帧的 signal 值。
 		// 立即让句柄失效，实际销毁延迟到时间线越过该值。
 		void destroyBuffer(BufferHandle bufferHandle, std::uint64_t retireValue);
@@ -70,7 +71,7 @@ namespace RHI {
 		bool createUniformBuffer(std::vector<UniformBufferResource>& uniformBuffers);
 
 		bool writeFrameDescriptorSet(const std::vector<UniformBufferResource>& uniformBuffers);
-		bool writeTextureDescriptor(const std::vector<TextureResource>& textures, const SamplerResource& sampler);
+		bool writebindlessDescriptorSet(const std::vector<TextureResource>& textures, const SamplerResource& sampler, BufferHandle materialBuffer);
 
 		void copyBuffer(BufferHandle copyBuffer, const void* data, VkDeviceSize dataSize);
 

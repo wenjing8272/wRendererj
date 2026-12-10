@@ -30,5 +30,6 @@ namespace RHI {
 		VkAccessFlags dstAccessMask{};
 		VkPipelineStageFlags srcPipelineMask{};
 		VkPipelineStageFlags dstPipelineMask{};
+		VkImageAspectFlags accessFlags{ VK_IMAGE_ASPECT_COLOR_BIT };
 	};
 }

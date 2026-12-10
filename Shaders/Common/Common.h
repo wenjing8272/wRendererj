@@ -2,7 +2,7 @@
 
 #define PI 3.1415926
 #define MAX_SAMPLES 64
-#define MAX_TEXTURES 1080
+#define MAX_TEXTURES 1024
 
 #ifdef __cplusplus  
 #define ALIGNAS(x) alignas(x)
@@ -29,7 +29,7 @@ struct UniformBuffer
 };
 
 struct ALIGNAS(16) Material {
-	float4x4 baseColorFactor;
+	float4 baseColorFactor;
 	float metallicFactor;
 	float roughnessFactor;
 	uint32_t baseColorTexIndex;

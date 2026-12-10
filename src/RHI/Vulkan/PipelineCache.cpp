@@ -213,15 +213,26 @@ namespace RHI {
 		blendState.logicOp = VK_LOGIC_OP_COPY;
 		blendState.attachmentCount = 1;
 		blendState.pAttachments = &attachmentState;
+
+		VkFormat depthFormat = userToVK(graphicsPipeline.depthAttachment.format);
+		VkPipelineDepthStencilStateCreateInfo depthStencilState{ VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
+		depthStencilState.depthTestEnable = VK_TRUE;
+		depthStencilState.depthWriteEnable = VK_TRUE;
+		depthStencilState.depthCompareOp = VK_COMPARE_OP_LESS;
+		depthStencilState.stencilTestEnable = VK_FALSE;
+		depthStencilState.depthBoundsTestEnable = VK_FALSE;
+
 		VkFormat colorFormat = userToVK(graphicsPipeline.colorAttachment.format);
 		VkPipelineRenderingCreateInfo renderingInfo{};
 		renderingInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
 		renderingInfo.colorAttachmentCount = 1;
 		renderingInfo.pColorAttachmentFormats = &colorFormat;
+		renderingInfo.depthAttachmentFormat = depthFormat;
 
 		VkGraphicsPipelineCreateInfo pipelineCreateInfo{};
 		pipelineCreateInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
 		pipelineCreateInfo.pColorBlendState = &blendState;
+		pipelineCreateInfo.pDepthStencilState = &depthStencilState;
 		pipelineCreateInfo.pDynamicState = &dynamicState;
 		pipelineCreateInfo.pInputAssemblyState = &assemblyState;
 		pipelineCreateInfo.pMultisampleState = &multisampleState;

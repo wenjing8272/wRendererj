@@ -46,7 +46,7 @@ namespace RHI {
 		bool createUniformBuffer(std::vector<RHI::UniformBufferResource>& uniformBuffers);
 		
 		bool writeFrameDescriptorSet(const std::vector<UniformBufferResource>& uniformBuffers);
-		bool writeTextureDescriptor(const std::vector<TextureResource>& textures, const SamplerResource& sampler);
+		bool writebindlessDescriptorSet(const std::vector<TextureResource>& textures, const SamplerResource& sampler, BufferHandle materialBuffer);
 
 		bool createSampler(SamplerResource& samplerRes);
 		PipelineHandle createGraphicsPipeline(const GraphicsPipeline& pipelineRes);
