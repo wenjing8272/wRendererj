@@ -1,0 +1,45 @@
+#pragma once
+#include "RHIDevice.h"
+
+#include <memory>
+
+namespace RHI {
+	// Vulkan 后端。构造后拥有实例、设备、交换链和帧同步对象；
+	// InitResource::instanceExtensions 必须包含窗口系统要求的实例扩展。
+	class VulkanRHIDevice final : public RHIDevice
+	{
+	public:
+		explicit VulkanRHIDevice(const InitResource& initRes);
+		~VulkanRHIDevice() override;
+
+		VulkanRHIDevice(const VulkanRHIDevice&) = delete;
+		VulkanRHIDevice& operator=(const VulkanRHIDevice&) = delete;
+		VulkanRHIDevice(VulkanRHIDevice&&) = delete;
+		VulkanRHIDevice& operator=(VulkanRHIDevice&&) = delete;
+
+		BufferHandle CreateBuffer(const BufferDesc& desc, const void* initialData) override;
+		TextureHandle CreateTexture(const TextureDesc& desc) override;
+		SamplerHandle CreateSampler(const SamplerDesc& desc) override;
+		PipelineHandle CreateGraphicsPipeline(const GraphicsPipelineDesc& desc) override;
+
+		void Destroy(BufferHandle handle) override;
+		void Destroy(TextureHandle handle) override;
+		void Destroy(SamplerHandle handle) override;
+		void Destroy(PipelineHandle handle) override;
+
+		void UpdateBuffer(BufferHandle handle, const void* data, std::uint64_t size, std::uint64_t offset) override;
+		void UploadTexture(TextureHandle handle, const void* data, std::uint64_t size,
+						   std::uint32_t mip, std::uint32_t layer) override;
+		void* Map(BufferHandle handle) override;
+
+		std::optional<Frame> BeginFrame() override;
+		bool EndFrame() override;
+		Format GetBackBufferFormat() const override;
+		void Resize(std::uint32_t width, std::uint32_t height) override;
+		void WaitIdle() override;
+
+	private:
+		struct Impl;
+		std::unique_ptr<Impl> m_impl;
+	};
+}

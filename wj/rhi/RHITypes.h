@@ -1,6 +1,7 @@
 #pragma once
 
 #include<cstdint>
+#include<string>
 #include<vector>
 #include<filesystem>
 
@@ -19,6 +20,8 @@ namespace RHI {
 		std::uint32_t frameBufferWidth{ 0 };
 		std::uint32_t frameBufferHeight{ 0 };
 		const char* appName = "wRenderj";
+		// 窗口系统要求的实例扩展（GLFW 的 glfwGetRequiredInstanceExtensions 结果可直接填入）
+		std::vector<std::string> instanceExtensions;
 	};
 
 	//image basic parampter Offset2D(position of origin) Extent2D(pixel size of image)

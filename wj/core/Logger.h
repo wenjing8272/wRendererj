@@ -89,4 +89,5 @@ private:
 
 #define WJ_LOG_WARN(...)  WJ_LOG(::LogLevel::warn, __VA_ARGS__)
 #define WJ_LOG_ERROR(...) WJ_LOG(::LogLevel::error, __VA_ARGS__)
+// fatal 会记录日志并抛出 std::runtime_error；不要在析构函数或 noexcept 上下文中调用。
 #define WJ_LOG_FATAL(...) WJ_LOG(::LogLevel::fatal, __VA_ARGS__)

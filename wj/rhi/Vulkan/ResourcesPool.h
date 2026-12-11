@@ -34,6 +34,8 @@ namespace RHI {
 		VkImageView imageView{ VK_NULL_HANDLE };
 		bool alive{ false };
 		std::uint32_t generation{ UINT32_MAX };
+		// false 表示图像由外部持有（如交换链图像），池只记录句柄，不负责销毁
+		bool ownsImage{ true };
 	};
 
 	class ResourcesPool
@@ -63,10 +65,18 @@ namespace RHI {
 
 		VkImage getTexture(TextureHandle textureHandle)const { return m_images[textureHandle.index].image; }
 		VkImageView getTextureView(TextureHandle textureHandle)const { return m_images[textureHandle.index].imageView; }
+		// 仅对 HostVisible buffer 返回非空；指针在 Destroy 之前一直有效。
+		void* getMapped(BufferHandle bufferHandle);
 		// retireValue：GPU 时间线上该资源最后一次被使用的那一帧的 signal 值。
 		// 立即让句柄失效，实际销毁延迟到时间线越过该值。
 		void destroyBuffer(BufferHandle bufferHandle, std::uint64_t retireValue);
 		void destroyTexture(TextureHandle textureHandle, std::uint64_t retireValue);
+		void destroySampler(SamplerHandle samplerHandle, std::uint64_t retireValue);
+
+		// 注册外部持有的图像（如交换链图像）：只建句柄，不参与创建/销毁。
+		// 交换链重建时先 unregister，再注册新图像。
+		TextureHandle registerExternalTexture(VkImage image, VkImageView imageView);
+		void unregisterExternalTexture(TextureHandle textureHandle);
 
 		bool createUniformBuffer(std::vector<UniformBufferResource>& uniformBuffers);
 

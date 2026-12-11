@@ -177,6 +177,8 @@ namespace RHI {
 		}
 		for (auto& image : m_images)
 		{
+			// 外部图像（交换链）的 VkImage/VkImageView 由 Swapchain 销毁，这里只跳过
+			if (!image.ownsImage) continue;
 			if (image.image != VK_NULL_HANDLE)
 			{
 				vmaDestroyImage(m_allocator, image.image, image.allocation);
@@ -326,6 +328,7 @@ namespace RHI {
 	{
 		std::uint32_t imageIndex = acquireIndex(m_images);
 		auto& imageRecord = m_images[imageIndex];
+		imageRecord.ownsImage = true;
 
 		VkImageCreateInfo imageInfo{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
 		imageInfo.extent = { .width = textureRes.extent.width,.height = textureRes.extent.height,.depth = textureRes.depth };
@@ -395,13 +398,24 @@ namespace RHI {
 
 	void ResourcesPool::copyBuffer(BufferHandle copyBuffer, const void* data, VkDeviceSize dataSize)
 	{
+		if (!isBufferValid(copyBuffer))
+		{
+			WJ_LOG_FATAL("copyBuffer: invalid buffer handle");
+		}
 		auto& buffer = m_buffers[copyBuffer.index];
-		assert(dataSize == buffer.size && buffer.alive && buffer.generation == copyBuffer.generation && "buffer has not valid");
+		if (dataSize != buffer.size)
+		{
+			WJ_LOG_FATAL("copyBuffer: size mismatch, buffer = {}, data = {}", buffer.size, dataSize);
+		}
+		if (data == nullptr)
+		{
+			WJ_LOG_FATAL("copyBuffer: null data");
+		}
 		if (buffer.mapped == nullptr)
 		{
-			WJ_LOG_FATAL("host visible buffer no mapped memory");
+			WJ_LOG_FATAL("copyBuffer: buffer is not host visible");
 		}
-		memcpy(m_buffers[copyBuffer.index].mapped, data, dataSize);
+		memcpy(buffer.mapped, data, dataSize);
 	}
 	bool ResourcesPool::isBufferValid(BufferHandle bufferHandle)
 	{
@@ -444,6 +458,12 @@ namespace RHI {
 	void ResourcesPool::destroyTexture(TextureHandle textureHandle, std::uint64_t retireValue)
 	{
 		if (!isTextureValid(textureHandle))return;
+		// 外部图像只注销句柄，销毁由持有者负责
+		if (!m_images[textureHandle.index].ownsImage)
+		{
+			unregisterExternalTexture(textureHandle);
+			return;
+		}
 		auto& texture = m_images[textureHandle.index];
 
 		const VkImage vkImage = texture.image;
@@ -485,8 +505,6 @@ namespace RHI {
 			descriptorWrite.dstBinding = frameBinding;
 			descriptorWrite.dstSet = frameDescriptorSet[i];
 			descriptorWrite.pBufferInfo = &bufferInfo;
-
-			VkCopyDescriptorSet copyDescriptor{VK_STRUCTURE_TYPE_COPY_DESCRIPTOR_SET};
 
 			vkUpdateDescriptorSets(m_device, 1, &descriptorWrite, 0, nullptr);
 		}
@@ -563,5 +581,45 @@ namespace RHI {
 		vkUpdateDescriptorSets(m_device, writeCount, writeSets.data(), 0, nullptr);
 
 		return true;
+	}
+
+	void* ResourcesPool::getMapped(BufferHandle bufferHandle)
+	{
+		if (!isBufferValid(bufferHandle))return nullptr;
+		return m_buffers[bufferHandle.index].mapped;
+	}
+
+	void ResourcesPool::destroySampler(SamplerHandle samplerHandle, std::uint64_t retireValue)
+	{
+		if (!isSamplerValid(samplerHandle))return;
+		auto& sampler = m_samplers[samplerHandle.index];
+		const VkSampler vkSampler = sampler.sampler;
+		sampler.alive = false;
+		sampler.sampler = VK_NULL_HANDLE;
+
+		m_deferredDeleter->push(retireValue, [device = m_device, vkSampler]() {
+			vkDestroySampler(device, vkSampler, nullptr);
+		});
+	}
+
+	TextureHandle ResourcesPool::registerExternalTexture(VkImage image, VkImageView imageView)
+	{
+		const auto index = acquireIndex(m_images);
+		auto& record = m_images[index];
+		record.image = image;
+		record.imageView = imageView;
+		record.allocation = VK_NULL_HANDLE;
+		record.ownsImage = false;
+		return { index, record.generation };
+	}
+
+	void ResourcesPool::unregisterExternalTexture(TextureHandle textureHandle)
+	{
+		if (!isTextureValid(textureHandle))return;
+		auto& record = m_images[textureHandle.index];
+		record.alive = false;
+		record.image = VK_NULL_HANDLE;
+		record.imageView = VK_NULL_HANDLE;
+		record.ownsImage = true;
 	}
 }

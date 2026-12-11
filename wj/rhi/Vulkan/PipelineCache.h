@@ -4,9 +4,10 @@
 #include<RHIResource.h>
 
 #include<vector>
-#include<unordered_map>
 
 namespace RHI {
+	class DeferredDeleter;
+
 	struct PipelineRecord
 	{
 		VkPipeline pipeline{ VK_NULL_HANDLE };
@@ -18,10 +19,13 @@ namespace RHI {
 	class PipelineCache
 	{
 	public:
-		PipelineCache(VkDevice device,const std::vector<VkDescriptorSetLayout>& setLayouts,const VkPushConstantRange& pushRange);
+		PipelineCache(VkDevice device, const std::vector<VkDescriptorSetLayout>& setLayouts,
+			const VkPushConstantRange& pushRange, DeferredDeleter& deferredDeleter);
 		~PipelineCache();
 
 		PipelineHandle createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline);
+		// 句柄立即失效，VkPipeline 延迟到时间线越过 retireValue 再销毁
+		void destroyPipeline(PipelineHandle pipelineHandle, std::uint64_t retireValue);
 
 		bool pipelineIsValid(PipelineHandle pipelineHandle);
 		VkPipeline getPipeline(PipelineHandle);
@@ -32,10 +36,9 @@ namespace RHI {
 		const std::vector<std::uint32_t> readShader(const std::filesystem::path& shaderFile);
 
 		VkDevice m_device{ VK_NULL_HANDLE };
+		DeferredDeleter* m_deferredDeleter{ nullptr };
 
 		std::vector<PipelineRecord> m_pipelines;
-
-		std::unordered_map<std::uint64_t, PipelineHandle> m_pipelineCaches;
 
 		VkPipelineLayout m_pipelineLayout{ VK_NULL_HANDLE };
 	};

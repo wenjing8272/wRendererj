@@ -89,6 +89,35 @@ namespace RHI {
 			return VK_FORMAT_R8G8B8A8_SRGB;
 		}
 	}
+	Format vkToUserFormat(VkFormat format)
+	{
+		switch (format)
+		{
+		case VK_FORMAT_R8G8B8A8_UNORM:
+			return Format::R8G8B8A8_UNorm;
+		case VK_FORMAT_R8G8B8A8_SRGB:
+			return Format::R8G8B8A8_SRGB;
+		case VK_FORMAT_B8G8R8A8_UNORM:
+			return Format::B8G8R8A8_UNorm;
+		case VK_FORMAT_B8G8R8A8_SRGB:
+			return Format::B8G8R8A8_SRGB;
+		case VK_FORMAT_R16G16B16A16_SFLOAT:
+			return Format::R16G16B16A16_SFloat;
+		case VK_FORMAT_R32G32B32A32_SFLOAT:
+			return Format::R32G32B32A32_SFloat;
+		case VK_FORMAT_R8G8_UNORM:
+			return Format::R8G8_UNorm;
+		case VK_FORMAT_D32_SFLOAT:
+			return Format::D32_SFloat;
+		case VK_FORMAT_R32G32_SFLOAT:
+			return Format::R32G32_SFloat;
+		case VK_FORMAT_R32G32B32_SFLOAT:
+			return Format::R32G32B32_SFloat;
+		default:
+			WJ_LOG_FATAL("vkToUserFormat: unsupported swapchain format {}", static_cast<int>(format));
+			return Format::Undefined;
+		}
+	}
 	VkPrimitiveTopology userToVK(PrimitiveTopology topology)
 	{
 		switch (topology)

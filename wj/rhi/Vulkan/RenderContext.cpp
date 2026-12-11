@@ -79,7 +79,7 @@ namespace RHI {
         m_upload = std::make_unique<Upload>(m_device->get(), m_device->transfer().pool,
                                             m_device->transfer().handle,*m_resourcesPool);                        
 
-        m_pipelineCache = std::make_unique<PipelineCache>(m_device->get(),m_resourcesPool->getSetLayouts(),m_resourcesPool->getPushRange());
+        m_pipelineCache = std::make_unique<PipelineCache>(m_device->get(),m_resourcesPool->getSetLayouts(),m_resourcesPool->getPushRange(),*m_deferredDeleter);
 
         /*CommandList resolves PipelineHandle/BufferHandle internally, so it must be
         created after ResourcesPool and Pipeline.                                   

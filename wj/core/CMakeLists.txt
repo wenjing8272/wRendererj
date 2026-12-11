@@ -1,11 +1,11 @@
-add_library(logger
+add_library(Core
     Logger.cpp
 )
 
-target_include_directories(logger PUBLIC
+target_include_directories(Core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-target_link_libraries(logger PUBLIC
+target_link_libraries(Core PUBLIC
     spdlog::spdlog
 )

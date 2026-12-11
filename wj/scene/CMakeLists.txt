@@ -15,7 +15,7 @@ target_link_libraries(Scene
         stb
         shaders_common
         RHI
-        logger
+        Core
     PRIVATE
         ktx
 )

@@ -24,6 +24,8 @@ namespace RHI {
 
 		void begin();
 		void beginRendering(VkImage image, VkImageView imageView, Area2D renderArea,TextureHandle depthTexture);
+		// 用纹理句柄开渲染（如交换链 backBuffer）：内部解析 VkImage/VkImageView。
+		void beginRendering(TextureHandle colorTexture, Area2D renderArea, TextureHandle depthTexture);
 		void bindPipeline(PipelineHandle pipelineHandle);
 		void bindDescriptorSet(std::uint32_t frameIndex);
 		void setViewport(Viewport viewport);
@@ -33,6 +35,7 @@ namespace RHI {
 		void draw(std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance);
 		void drawIndex(std::uint32_t indexCount, std::uint32_t instanceCount, std::uint32_t firstIndex, std::uint32_t vertexOffset, std::uint32_t firstInstance);
 		void endRendering(VkImage image);
+		void endRendering(TextureHandle colorTexture);
 		VkCommandBuffer end();
 	private:
 		void transitionImage(VkImage image, const transitionInformation& transInfo);

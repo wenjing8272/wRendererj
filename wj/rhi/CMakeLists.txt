@@ -10,9 +10,10 @@ add_library(RHI STATIC
     Vulkan/Common.cpp
     Vulkan/Upload.cpp
     Vulkan/PipelineCache.cpp
-    Vulkan/VulkanPass.cpp
     Vulkan/DeferredDeleter.cpp
     Vulkan/VMAImpl.cpp
+    Vulkan/VulkanRHIDevice.cpp
+    RHIDevice.h
     RHIResource.h
 )
 
@@ -22,7 +23,7 @@ target_link_libraries(RHI PUBLIC
     vk-bootstrap::vk-bootstrap
     vma
     spirv-reflect-static
-    logger
+    Core
 )
 
 target_compile_definitions(RHI PRIVATE

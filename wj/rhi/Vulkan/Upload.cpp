@@ -42,52 +42,19 @@ namespace RHI {
 	Upload::Upload(VkDevice device,VkCommandPool transferPool,VkQueue transferQueue,ResourcesPool& inResourcesPool):
 	m_device(device),m_transferPool(transferPool),m_transferQueue(transferQueue),resourcesPool(&inResourcesPool)
 	{
-		//See Device::Device
-		try{
-			VkCommandBufferAllocateInfo transferCommandInfo{};
-			transferCommandInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-			transferCommandInfo.commandBufferCount = 1;
-			transferCommandInfo.commandPool = m_transferPool;
-			transferCommandInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+		VkCommandBufferAllocateInfo transferCommandInfo{};
+		transferCommandInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+		transferCommandInfo.commandBufferCount = 1;
+		transferCommandInfo.commandPool = m_transferPool;
+		transferCommandInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
 
-			if(vkAllocateCommandBuffers(m_device, &transferCommandInfo, &m_transferCommandBuffer) != VK_SUCCESS)
-			{
-				WJ_LOG_FATAL("Failed to allocate command buffer");
-			}
-			DebugName::set(m_transferCommandBuffer,"transferCommandBuffer");
-
-			VkSemaphoreTypeCreateInfo typeInfo{};
-			typeInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO;
-			typeInfo.semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE;
-			typeInfo.initialValue = 0;
-
-			VkSemaphoreCreateInfo semaphoreInfo{};
-			semaphoreInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-			semaphoreInfo.pNext = &typeInfo;
-
-			if(vkCreateSemaphore(m_device, &semaphoreInfo, nullptr, &m_transferCompletedSemaphore) != VK_SUCCESS)
-			{
-				WJ_LOG_FATAL("Failed to create transfer completed semaphore");
-			}
-			DebugName::set(m_transferCompletedSemaphore,"transferCompletedSemaphore");
-		}
-		catch(...)
+		if(vkAllocateCommandBuffers(m_device, &transferCommandInfo, &m_transferCommandBuffer) != VK_SUCCESS)
 		{
-			destroy();
-			throw;
+			WJ_LOG_FATAL("Failed to allocate command buffer");
 		}
+		DebugName::set(m_transferCommandBuffer,"transferCommandBuffer");
 	}
-	Upload::~Upload()
-	{
-		destroy();
-	}
-	void Upload::destroy()
-	{
-		if(m_transferCompletedSemaphore != VK_NULL_HANDLE)
-		{
-			vkDestroySemaphore(m_device, m_transferCompletedSemaphore, nullptr);
-		}
-	}
+	Upload::~Upload() = default;
 
 	/*
 	 @param srcBuffer host visible buffer
@@ -142,6 +109,11 @@ namespace RHI {
 		{
 			return false;
 		}
+		// 上传路径只支持单 mip：buffer 中没有为各 mip 约定偏移，多 mip 会把未写入的层标成可采样。
+		if (texture.numMip != 1)
+		{
+			WJ_LOG_FATAL("copyBufferToImage: only single-mip uploads are supported (numMip = {})", texture.numMip);
+		}
 		if (vkResetCommandBuffer(m_transferCommandBuffer,{}) != VK_SUCCESS)
 		{
 			return false;
@@ -156,7 +128,7 @@ namespace RHI {
 		const VkImageSubresourceRange range{
 			.aspectMask = userToVK(texture.aspect),
 			.baseMipLevel = 0,
-			.levelCount = texture.numMip,
+			.levelCount = 1,
 			.baseArrayLayer = 0,
 			.layerCount = texture.numLayer
 		};

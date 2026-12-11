@@ -32,12 +32,13 @@ find_package(Vulkan REQUIRED)
 add_subdirectory(external)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/core)
 
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/scene)
+
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/rhi)
 # 着色器编译规则在 wj/shaders/CMakeLists.txt 中，产物输出到 <build>/Shaders/
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/shaders)
 
-# 先构建 RHI 模块,主程序链接它
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/scene)
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/rhi)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/render)
 
 # 创建自己的目标
 add_executable(${PROJECT_NAME}
@@ -52,7 +53,6 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     RHI
     Scene
     glfw
-    logger
 )
 
 if (MSVC)

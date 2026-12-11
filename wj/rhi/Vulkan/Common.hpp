@@ -14,6 +14,8 @@ namespace RHI {
 	VkShaderStageFlags userToVK(ShaderStage shaderStage);
 	VkMemoryPropertyFlags userToVK(MemoryProperty memoryUsage);
 	VkFormat userToVK(Format format);
+	// 反向映射：交换链格式由 surface 决定，后端用它换算回 Format 暴露给上层。
+	Format vkToUserFormat(VkFormat format);
 	VkPrimitiveTopology userToVK(PrimitiveTopology topology);
 	VkDynamicState userToVK(DynamicState dynamic);
 	VkCullModeFlags userToVK(CullMode cullMode);

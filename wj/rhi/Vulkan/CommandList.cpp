@@ -125,6 +125,11 @@ namespace RHI {
 	{
 		vkCmdDrawIndexed(m_commandBuffer, indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
 	}
+	void CommandList::beginRendering(TextureHandle colorTexture, Area2D renderArea, TextureHandle depthTexture)
+	{
+		beginRendering(m_resources->getTexture(colorTexture), m_resources->getTextureView(colorTexture),
+			renderArea, depthTexture);
+	}
 	void CommandList::endRendering(VkImage image)
 	{
 		vkCmdEndRendering(m_commandBuffer);
@@ -132,6 +137,10 @@ namespace RHI {
 		transitionImage(image, { VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
 						 VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_NONE,
 						 VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_NONE });
+	}
+	void CommandList::endRendering(TextureHandle colorTexture)
+	{
+		endRendering(m_resources->getTexture(colorTexture));
 	}
 	VkCommandBuffer CommandList::end()
 	{

@@ -1,5 +1,6 @@
 #include"PipelineCache.h"
 #include"Common.hpp"
+#include"DeferredDeleter.h"
 
 #include<Logger.h>
 
@@ -8,7 +9,9 @@
 
 namespace RHI {
 
-	PipelineCache::PipelineCache(VkDevice device, const std::vector<VkDescriptorSetLayout>& setLayouts, const VkPushConstantRange& pushRange):m_device(device)
+	PipelineCache::PipelineCache(VkDevice device, const std::vector<VkDescriptorSetLayout>& setLayouts,
+		const VkPushConstantRange& pushRange, DeferredDeleter& deferredDeleter):
+		m_device(device), m_deferredDeleter(&deferredDeleter)
 	{
 		createPipelineLayout(setLayouts,pushRange);
 	}
@@ -32,9 +35,11 @@ namespace RHI {
 		WJ_LOG_DEBUG("destroy pipeline cache");
 		for (auto& pipeline : m_pipelines)
 		{
-			WJ_LOG_DEBUG("pipeline");
-			pipeline.alive = false;
-			vkDestroyPipeline(m_device, pipeline.pipeline, nullptr);
+			if (pipeline.pipeline != VK_NULL_HANDLE)
+			{
+				pipeline.alive = false;
+				vkDestroyPipeline(m_device, pipeline.pipeline, nullptr);
+			}
 		}
 		if (m_pipelineLayout != VK_NULL_HANDLE)
 		{
@@ -184,7 +189,21 @@ namespace RHI {
 		viewportState.scissorCount = 1;
 		viewportState.viewportCount = 1;
 
-		std::vector<VkDynamicState> dynamicStates{ VK_DYNAMIC_STATE_VIEWPORT,VK_DYNAMIC_STATE_SCISSOR };
+		std::vector<VkDynamicState> dynamicStates;
+		dynamicStates.reserve(graphicsPipeline.dynamicStates.size());
+		bool hasViewport = false;
+		bool hasScissor = false;
+		for (const auto state : graphicsPipeline.dynamicStates)
+		{
+			dynamicStates.push_back(userToVK(state));
+			hasViewport |= state == DynamicState::Viewport;
+			hasScissor |= state == DynamicState::Scissor;
+		}
+		// viewportState 不提供静态 viewport/scissor，缺对应动态状态时管线创建非法。
+		if (!hasViewport || !hasScissor)
+		{
+			WJ_LOG_FATAL("graphics pipeline requires dynamic viewport and scissor");
+		}
 		VkPipelineDynamicStateCreateInfo dynamicState{ VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO };
 		dynamicState.dynamicStateCount = static_cast<uint32_t>(dynamicStates.size());
 		dynamicState.pDynamicStates = dynamicStates.data();
@@ -255,6 +274,19 @@ namespace RHI {
 		vkDestroyShaderModule(m_device, shaderModule, nullptr);
 		return {index,pipeline.generation};
 	}
+	void PipelineCache::destroyPipeline(PipelineHandle pipelineHandle, std::uint64_t retireValue)
+	{
+		if (!pipelineIsValid(pipelineHandle))return;
+		auto& pipeline = m_pipelines[pipelineHandle.index];
+		const VkPipeline vkPipeline = pipeline.pipeline;
+		pipeline.alive = false;
+		pipeline.pipeline = VK_NULL_HANDLE;
+
+		m_deferredDeleter->push(retireValue, [device = m_device, vkPipeline]() {
+			vkDestroyPipeline(device, vkPipeline, nullptr);
+		});
+	}
+
 	VkPipeline PipelineCache::getPipeline(PipelineHandle pipelineHandle)
 	{
 		return m_pipelines[pipelineHandle.index].pipeline;

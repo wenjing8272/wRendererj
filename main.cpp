@@ -9,7 +9,7 @@
 #include<Camera.h>
 #include<SceneManager.h>
 #include<Logger.h>
-#include<DescriptorLayout.h>
+#include"rhi/RHIDevice.h"
 
 //#include <iostream>
 //#include<filesystem>
@@ -55,6 +55,15 @@ int main()
 		initRes.frameBufferHeight = initFramebufferSize.height;
 		initRes.appName = " wRenderj";
 		renderContext.initRenderContext(initRes, windowManager.getRequiredInstanceExtensions());
+
+		//RHI::InitResource testRHI{
+		//	.native = windowManager.getNativeResources(),
+		//	.frameBufferWidth = initFramebufferSize.width,
+		//	.frameBufferHeight = initFramebufferSize.height,
+		//	.appName = "testRHI",
+		//	.instanceExtensions = windowManager.getRequiredInstanceExtensions()
+		//};
+		//auto testRHIDevice = RHI::RHIDevice::InitRHIDevice(testRHI);
 
 		std::vector<RHI::DynamicState> dynamics = { RHI::DynamicState::Viewport,RHI::DynamicState::Scissor };
 

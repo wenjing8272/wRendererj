@@ -32,8 +32,6 @@ namespace RHI {
 		Swapchain(Swapchain&&) = delete;
 		Swapchain& operator=(Swapchain&&) = delete;
 
-		void setDirty(){dirty = true;}
-
 		VkSwapchainKHR get() const { return m_swapchain.swapchain; }
 		Extent2D extent() const { return { m_swapchain.extent.width, m_swapchain.extent.height }; }
 		Area2D area() const { return { {0, 0}, extent() }; }
@@ -49,8 +47,6 @@ namespace RHI {
 
 	private:
 		void destroy();
-
-		bool dirty {false};
 
 		const Device* m_device{ nullptr };
 		vkb::Swapchain m_swapchain;

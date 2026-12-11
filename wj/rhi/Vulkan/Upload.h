@@ -20,15 +20,11 @@ namespace RHI {
 
 		bool copyBufferToImage(BufferHandle buffer, const TextureResource& texture);
 	private:
-		void destroy();
-
 		VkDevice m_device{ VK_NULL_HANDLE };
 		VkCommandPool m_transferPool{ VK_NULL_HANDLE };
 		VkQueue m_transferQueue{ VK_NULL_HANDLE };
 
 		VkCommandBuffer m_transferCommandBuffer{ VK_NULL_HANDLE };
-
-		VkSemaphore m_transferCompletedSemaphore{ VK_NULL_HANDLE };
 
 		ResourcesPool* resourcesPool = nullptr;
 	};
