@@ -7,7 +7,7 @@
 
 #include<vulkan/vulkan.h>
 
-namespace RHI{
+namespace RHI::Vulkan{
     class DeferredDeleter
     {
     public:

@@ -1,6 +1,6 @@
 #include"DeferredDeleter.h"
 
-namespace RHI{
+namespace RHI::Vulkan{
     DeferredDeleter::~DeferredDeleter()
     {
 

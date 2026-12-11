@@ -6,7 +6,7 @@
 
 #include<vector>
 
-namespace RHI {
+namespace RHI::Vulkan {
 	class DeferredDeleter;
 
 	struct BufferRecord
@@ -15,6 +15,8 @@ namespace RHI {
 		VmaAllocation allocation{ VK_NULL_HANDLE };
 		void* mapped{ nullptr };
 		VkDeviceSize size{ 0 };
+
+		VkMemoryPropertyFlags property{ VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT };
 
 		bool alive{ false };
 		std::uint32_t generation{ UINT32_MAX };
@@ -59,6 +61,14 @@ namespace RHI {
 		
 		bool isBufferValid(BufferHandle bufferHandle);
 		VkBuffer getBuffer(BufferHandle bufferHandle);
+		bool isBufferHostVisible(BufferHandle bufferHandle)
+		{
+			if (!isBufferValid(bufferHandle))
+			{
+				return false;
+			}
+			return (m_buffers[bufferHandle.index].property & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0;
+		}
 
 		bool isSamplerValid(SamplerHandle samplerHandle);
 		bool isTextureValid(TextureHandle textureHandle);

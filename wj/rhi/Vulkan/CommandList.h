@@ -5,7 +5,7 @@
 
 #include<cstdint>
 
-namespace RHI {
+namespace RHI::Vulkan {
 	class ResourcesPool;
 
 	class PipelineCache;

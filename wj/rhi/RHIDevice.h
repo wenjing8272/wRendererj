@@ -83,7 +83,7 @@ namespace RHI {
 		// 必须包含 Viewport 和 Scissor：管线的 viewport/scissor 只支持动态状态。
 		std::vector<DynamicState> dynamicStates;
 
-		ColorAttachment colorAttachment{};   // format 应与 GetBackBufferFormat() 一致
+		ColorAttachment colorAttachment{};   // format 应与 getBackBufferFormat() 一致
 		DepthAttachment depthAttachment{};
 		const char* debugName{ "graphicsPipeline" };
 	};
@@ -92,16 +92,14 @@ namespace RHI {
 	class RHIDevice
 	{
 	public:
-		// BeginFrame 返回的一帧，仅在 BeginFrame 到 EndFrame 之间有效。
+		// beginFrame 返回的一帧，仅在 beginFrame 到 endFrame 之间有效。
 		struct Frame
 		{
 			CommandList* commandList{ nullptr };   // 非空，由 Device 持有，不要保存
-			TextureHandle backBuffer{};            // 本帧交换链图像，仅 BeginFrame~EndFrame 内有效，勿销毁
+			TextureHandle backBuffer{};            // 本帧交换链图像，仅 beginFrame~endFrame 内有效，勿销毁
 			std::uint32_t frameIndex{ 0 };
 			Extent2D extent{};                     // 本帧渲染目标的实际尺寸
 		};
-
-		static std::unique_ptr<RHIDevice> InitRHIDevice(const InitResource& initRes);
 		virtual ~RHIDevice() = default;
 
 		RHIDevice(const RHIDevice&) = delete;
@@ -110,41 +108,43 @@ namespace RHI {
 		RHIDevice& operator=(RHIDevice&&) = delete;
 
 		// ---------- 资源创建 ----------
-		virtual BufferHandle CreateBuffer(const BufferDesc& desc, const void* initialData = nullptr) = 0;
-		virtual TextureHandle CreateTexture(const TextureDesc& desc) = 0;
-		virtual SamplerHandle CreateSampler(const SamplerDesc& desc) = 0;
-		virtual PipelineHandle CreateGraphicsPipeline(const GraphicsPipelineDesc& desc) = 0;
+		virtual BufferHandle createBuffer(const BufferDesc& desc, const void* initialData = nullptr) = 0;
+		virtual TextureHandle createTexture(const TextureDesc& desc) = 0;
+		virtual SamplerHandle createSampler(const SamplerDesc& desc) = 0;
+		virtual PipelineHandle createGraphicsPipeline(const GraphicsPipelineDesc& desc) = 0;
 
-		// ---------- 销毁（延迟到 GPU 用完）----------
-		virtual void Destroy(BufferHandle handle) = 0;
-		virtual void Destroy(TextureHandle handle) = 0;
-		virtual void Destroy(SamplerHandle handle) = 0;
-		virtual void Destroy(PipelineHandle handle) = 0;
+		// ---------- 销毁----------
+		virtual void destroy(BufferHandle handle) = 0;
+		virtual void destroy(TextureHandle handle) = 0;
+		virtual void destroy(SamplerHandle handle) = 0;
+		virtual void destroy(PipelineHandle handle) = 0;
 
 		// ---------- 数据上传 ----------
-		virtual void UpdateBuffer(BufferHandle handle, const void* data, std::uint64_t size,
+		virtual void updateBuffer(BufferHandle handle, const void* data, std::uint64_t size,
 								  std::uint64_t offset = 0) = 0;
 		// 当前实现只支持单 mip
-		virtual void UploadTexture(TextureHandle handle, const void* data, std::uint64_t size,
+		virtual void uploadTexture(TextureHandle handle, const void* data, std::uint64_t size,
 								   std::uint32_t mip = 0, std::uint32_t layer = 0) = 0;
 		// 只对 HostVisible buffer 有效
-		virtual void* Map(BufferHandle handle) = 0;
+		virtual void* map(BufferHandle handle) = 0;
 
 		// ---------- 帧 ----------
 		// 返回 nullopt 表示交换链失效
-		virtual std::optional<Frame> BeginFrame() = 0;
+		virtual std::optional<Frame> beginFrame() = 0;
 		// 返回 false 表示 present 失败，交换链需要重建。
-		virtual bool EndFrame() = 0;
+		virtual bool endFrame() = 0;
 
 		// 交换链颜色格式，在初始化时由后端从 surface 支持列表中选定。创建管线前用它填充
 		// GraphicsPipelineDesc::colorAttachment.format。
-		virtual Format GetBackBufferFormat() const = 0;
-		// 按期望尺寸重建交换链。用户持有的附件（如深度图）要按 BeginFrame 返回的
+		virtual Format getBackBufferFormat() const = 0;
+		// 按期望尺寸重建交换链。用户持有的附件（如深度图）要按 beginFrame 返回的
 		// Frame::extent 重建：交换链实际尺寸由 surface 决定，可能与这里传入的尺寸不同。
-		virtual void Resize(std::uint32_t width, std::uint32_t height) = 0;
-		virtual void WaitIdle() = 0;
+		virtual void resize(std::uint32_t width, std::uint32_t height) = 0;
+		virtual void waitIdle() = 0;
 
 	protected:
 		RHIDevice() = default;
 	};
+
+	std::unique_ptr<RHIDevice> createRHIDevice(const InitResource& initRes);
 }

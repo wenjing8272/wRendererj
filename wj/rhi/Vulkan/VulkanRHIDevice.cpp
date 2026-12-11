@@ -1,4 +1,5 @@
 #include "VulkanRHIDevice.h"
+#include"VulkanRHICommandList.h"
 
 #include "CommandList.h"
 #include "Common.hpp"
@@ -10,15 +11,16 @@
 #include "Swapchain.h"
 #include "Upload.h"
 
+#include"RHICommandList.h"
+
 #include <Logger.h>
 
 #include <array>
 #include <cstring>
-#include <deque>
 #include <optional>
 #include <vector>
 
-namespace RHI {
+namespace RHI::Vulkan {
 	namespace {
 		BufferResource toBufferResource(const BufferDesc& desc)
 		{
@@ -30,10 +32,9 @@ namespace RHI {
 			return resource;
 		}
 
-		TextureResource toTextureResource(TextureHandle handle, const TextureDesc& desc)
+		TextureResource toTextureResource(const TextureDesc& desc)
 		{
 			TextureResource resource{};
-			resource.handle = handle;
 			resource.dimension = desc.dimension;
 			resource.tiling = desc.tiling;
 			resource.viewType = desc.viewType;
@@ -94,382 +95,235 @@ namespace RHI {
 
 	struct VulkanRHIDevice::Impl
 	{
-		std::unique_ptr<Device> device;
-		std::unique_ptr<DeferredDeleter> deferredDeleter;
-		std::unique_ptr<ResourcesPool> resourcesPool;
-		std::unique_ptr<Swapchain> swapchain;
-		std::unique_ptr<FrameSync> frameSync;
-		std::unique_ptr<Upload> upload;
-		std::unique_ptr<PipelineCache> pipelineCache;
-		std::vector<std::unique_ptr<CommandList>> commandLists;
-
-		// 每个交换链图像对应的外部纹理句柄（索引 = imageIndex）
-		std::vector<TextureHandle> backBuffers;
-		Format backBufferFormat{ Format::Undefined };
-
-		// 按句柄索引保存描述：UpdateBuffer 需要 property/size。
-		// deque 保证扩容时已返回的引用不失效。
-		std::deque<std::optional<BufferDesc>> bufferDescs;
-		std::deque<std::optional<TextureDesc>> textureDescs;
-
-		// BeginFrame 返回的 FrameSync 内部帧，EndFrame 用它提交
-		std::optional<RHI::Frame> internalFrame;
-
+		explicit Impl() = default;
 		~Impl();
-		void allocateCommandLists();
-		void registerBackBuffers();
-		void unregisterBackBuffers();
+
+		std::unique_ptr<Device>device = nullptr;
+		// Window info lives in Swapchain. Anything that needs the window size reads it
+		// through this object, so each frame sees a single, consistent snapshot.
+		std::unique_ptr<Swapchain>swapchain = nullptr;
+
+		Format backTextureFormat;
+
+		// FrameSync owns the per-frame-in-flight synchronization objects (image-available
+		// semaphores and the graphics timeline); image acquire/present is delegated to
+		// Swapchain, which manages its own state internally.
+		std::unique_ptr<FrameSync>frameSync = nullptr;
+
+		// DeferredDeleter must be created before ResourcesPool: the pool does not destroy
+		// Vulkan objects directly, but defers the actual destruction to it, preventing
+		// resources from being freed while the GPU may still be reading them.
+		std::unique_ptr<DeferredDeleter>deferredDeleter = nullptr;
+
+		// ResourcesPool creates resources, returns handles, and resolves
+		// generation-checked handles to VkBuffer/VmaAllocation, while pushing the actual
+		// destruction off to the deferred deleter.
+		std::unique_ptr<ResourcesPool>resourcesPool = nullptr;
+
+		// Upload records its copies on the transfer queue, whose pool was created
+		// with the TRANSIENT flag since it only holds short-lived one-shot submits.
+		std::unique_ptr<Upload>upload = nullptr;
+
+		//storage pipeline and manage shader
+		std::unique_ptr<PipelineCache> pipelineCache = nullptr;
+
+		std::vector<std::unique_ptr<RHICommandList>> commandLists;
+
+		std::vector<TextureHandle> backTextureHandle;
 	};
 
 	VulkanRHIDevice::Impl::~Impl()
 	{
+		// Once RenderContext is fully constructed, any exception from a member
+		// function will trigger the destructor. If the exception was thrown before
+		// `m_device`(Device) was created, the destructor can just return early.
 		if (!device) return;
+		// Call vkDeviceWaitIdle before destroying resources, ensuring the GPU
+		// is done with them and nothing is freed while still in use.
 		vkDeviceWaitIdle(device->get());
-		if (deferredDeleter) deferredDeleter->flushAll();
+		// Drain the deferred-deletion queue, releasing all pending resources.
+		if (deferredDeleter)
+		{
+			deferredDeleter->flushAll();
+		}
+		// Destroy all child objects before the Device is released.
+		// Calling .reset() destroys the managed object immediately
+		// (invokes its destructor) and nulls the pointer.
 		pipelineCache.reset();
+		//std::cout << "renderContext" << "\n";
 		upload.reset();
 		frameSync.reset();
-		commandLists.clear();
+		for (auto& commandList : commandLists)
+		{
+			commandList.reset();
+		}
 		resourcesPool.reset();
 		deferredDeleter.reset();
 		swapchain.reset();
 		device.reset();
 	}
+	VulkanRHIDevice::~VulkanRHIDevice() = default;
 
-	void VulkanRHIDevice::Impl::allocateCommandLists()
+	VulkanRHIDevice::VulkanRHIDevice(const InitResource& initRes) :m_impl(std::make_unique<Impl>())
 	{
+		m_impl->device = std::make_unique<Device>(initRes, initRes.instanceExtensions);
+		assert(m_impl->device != nullptr);
+		m_impl->swapchain = std::make_unique<Swapchain>(*m_impl->device);
+		assert(m_impl->swapchain != nullptr);
+		m_impl->backTextureFormat = vkToUserFormat(m_impl->swapchain->format());
+		m_impl->frameSync = std::make_unique<FrameSync>(m_impl->device->get(), m_impl->device->graphics().handle);
+		assert(m_impl->frameSync != nullptr);
+		m_impl->deferredDeleter = std::make_unique<DeferredDeleter>();
+		assert(m_impl->deferredDeleter != nullptr);
+		m_impl->resourcesPool = std::make_unique <ResourcesPool>(
+			m_impl->device->get(),
+			m_impl->device->graphics().pool,
+			m_impl->device->graphics().handle,
+			m_impl->device->allocator(),
+			*m_impl->deferredDeleter,
+			m_impl->device->graphics().family,
+			m_impl->device->transfer().family
+		);
+		assert(m_impl->resourcesPool != nullptr);
+		m_impl->upload = std::make_unique<Upload>(m_impl->device->get(), m_impl->device->transfer().pool, m_impl->device->transfer().handle, *m_impl->resourcesPool);
+		assert(m_impl->upload != nullptr);
+		m_impl->pipelineCache = std::make_unique<PipelineCache>(m_impl->device->get(), m_impl->resourcesPool->getSetLayouts(), m_impl->resourcesPool->getPushRange(), *m_impl->deferredDeleter);
+		assert(m_impl->pipelineCache != nullptr);
+
+		for (std::uint32_t i = 0;i < m_impl->swapchain->imageCount();++i)
+		{
+			m_impl->backTextureHandle.emplace_back(m_impl->resourcesPool->registerExternalTexture(m_impl->swapchain->image(i), m_impl->swapchain->view(i)));
+		}
+
 		std::array<VkCommandBuffer, MAX_FRAMES_IN_FLIGHT> buffers{};
 
-		VkCommandBufferAllocateInfo info{};
-		info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-		info.commandBufferCount = MAX_FRAMES_IN_FLIGHT;
-		info.commandPool = device->graphics().pool;
-		info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+		VkCommandBufferAllocateInfo commandBufferInfo{};
+		commandBufferInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+		commandBufferInfo.commandBufferCount = MAX_FRAMES_IN_FLIGHT;
+		commandBufferInfo.commandPool = m_impl->device->graphics().pool;
+		commandBufferInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
 
-		if (vkAllocateCommandBuffers(device->get(), &info, buffers.data()) != VK_SUCCESS)
-		{
+		if (vkAllocateCommandBuffers(m_impl->device->get(), &commandBufferInfo, buffers.data()) !=
+			VK_SUCCESS) {
 			WJ_LOG_FATAL("vkAllocateCommandBuffers failed");
 		}
 
-		commandLists.resize(MAX_FRAMES_IN_FLIGHT);
-		for (std::size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i)
-		{
-			commandLists[i] = std::make_unique<CommandList>(device->get(), device->graphics().family,
-				buffers[i], *resourcesPool, *pipelineCache);
+		m_impl->commandLists.resize(MAX_FRAMES_IN_FLIGHT);
+		for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+			m_impl->commandLists[i] = std::make_unique<VulkanRHICommandList>(m_impl->device->get(), m_impl->device->graphics().family,
+				buffers[i], *m_impl->resourcesPool, *m_impl->pipelineCache);
 		}
 	}
 
-	void VulkanRHIDevice::Impl::registerBackBuffers()
+	BufferHandle VulkanRHIDevice::createBuffer(const BufferDesc& desc, const void* initialData)
 	{
-		backBuffers.clear();
-		backBuffers.reserve(swapchain->imageCount());
-		for (std::uint32_t i = 0; i < swapchain->imageCount(); ++i)
+		BufferResource bufferRes = toBufferResource(desc);
+		if (!m_impl->resourcesPool->createBuffer(bufferRes))
 		{
-			backBuffers.push_back(resourcesPool->registerExternalTexture(swapchain->image(i), swapchain->view(i)));
+			return { UINT32_MAX,UINT32_MAX };
+		}
+
+		if (initialData && desc.property == MemoryProperty::HostVisible)
+		{
+			m_impl->resourcesPool->copyBuffer(bufferRes.handle, initialData, bufferRes.size);
+		}
+		return bufferRes.handle;
+	}
+	TextureHandle VulkanRHIDevice::createTexture(const TextureDesc& desc)
+	{
+		auto textureRes = toTextureResource(desc);
+		if (!m_impl->resourcesPool->createTexture(textureRes))
+		{
+			return { UINT32_MAX,UINT32_MAX };
+		}
+		return textureRes.handle;
+	}
+	SamplerHandle VulkanRHIDevice::createSampler(const SamplerDesc& desc)
+	{
+		SamplerResource samplerRes = toSamplerResource(desc);
+		if (!m_impl->resourcesPool->createSampler(samplerRes))
+		{
+			return { UINT32_MAX,UINT32_MAX };
+		}
+		return samplerRes.handle;
+	}
+
+	PipelineHandle VulkanRHIDevice::createGraphicsPipeline(const GraphicsPipelineDesc& desc)
+	{
+		return m_impl->pipelineCache->createGraphicsPipeline(toGraphicsPipeline(desc));
+	}
+
+	void VulkanRHIDevice::destroy(BufferHandle handle)
+	{
+		m_impl->resourcesPool->destroyBuffer(handle, m_impl->frameSync->currentTimelineValue());
+	}
+
+	void VulkanRHIDevice::destroy(TextureHandle handle)
+	{
+		m_impl->resourcesPool->destroyTexture(handle, m_impl->frameSync->currentTimelineValue());
+	}
+
+	void VulkanRHIDevice::destroy(SamplerHandle handle)
+	{
+		m_impl->resourcesPool->destroySampler(handle, m_impl->frameSync->currentTimelineValue());
+	}
+
+	void VulkanRHIDevice::destroy(PipelineHandle handle)
+	{
+		m_impl->pipelineCache->destroyPipeline(handle, m_impl->frameSync->currentTimelineValue());
+	}
+
+	void VulkanRHIDevice::updateBuffer(BufferHandle handle, const void* data, std::uint64_t size, std::uint64_t offset)
+	{
+		if (m_impl->resourcesPool->isBufferHostVisible(handle))
+		{
+			m_impl->resourcesPool->copyBuffer(handle, data, size);
 		}
 	}
 
-	void VulkanRHIDevice::Impl::unregisterBackBuffers()
+	void VulkanRHIDevice::uploadTexture(TextureHandle handle, const void* data, std::uint64_t size,
+		std::uint32_t mip, std::uint32_t layer)
 	{
-		for (const auto handle : backBuffers)
-		{
-			resourcesPool->unregisterExternalTexture(handle);
-		}
-		backBuffers.clear();
+
 	}
 
-	VulkanRHIDevice::VulkanRHIDevice(const InitResource& initRes) : m_impl(std::make_unique<Impl>())
+	void* VulkanRHIDevice::map(BufferHandle handle)
 	{
-		auto& d = *m_impl;
-
-		d.device = std::make_unique<Device>(initRes, initRes.instanceExtensions);
-		d.deferredDeleter = std::make_unique<DeferredDeleter>();
-		d.resourcesPool = std::make_unique<ResourcesPool>(d.device->get(), d.device->graphics().pool,
-			d.device->graphics().handle, d.device->allocator(), *d.deferredDeleter,
-			d.device->graphics().family, d.device->transfer().family);
-		d.swapchain = std::make_unique<Swapchain>(*d.device);
-		d.frameSync = std::make_unique<FrameSync>(d.device->get(), d.device->graphics().handle);
-		d.upload = std::make_unique<Upload>(d.device->get(), d.device->transfer().pool,
-			d.device->transfer().handle, *d.resourcesPool);
-		d.pipelineCache = std::make_unique<PipelineCache>(d.device->get(), d.resourcesPool->getSetLayouts(),
-			d.resourcesPool->getPushRange(), *d.deferredDeleter);
-
-		d.allocateCommandLists();
-		d.registerBackBuffers();
-		d.backBufferFormat = vkToUserFormat(d.swapchain->format());
+		if (m_impl->resourcesPool->isBufferHostVisible(handle))
+		{
+			return m_impl->resourcesPool->getMapped(handle);
+		}
+		return nullptr;
 	}
 
-	VulkanRHIDevice::~VulkanRHIDevice() = default;
-
-	BufferHandle VulkanRHIDevice::CreateBuffer(const BufferDesc& desc, const void* initialData)
+	std::optional<RHIDevice::Frame> VulkanRHIDevice::beginFrame()
 	{
-		auto& d = *m_impl;
-		BufferResource resource = toBufferResource(desc);
-		if (!d.resourcesPool->createBuffer(resource))
-		{
-			WJ_LOG_FATAL("CreateBuffer failed: {}", desc.debugName);
-		}
-
-		if (resource.handle.index >= d.bufferDescs.size())
-		{
-			d.bufferDescs.resize(resource.handle.index + 1);
-		}
-		d.bufferDescs[resource.handle.index] = desc;
-
-		if (initialData != nullptr)
-		{
-			UpdateBuffer(resource.handle, initialData, desc.size,0);
-		}
-		return resource.handle;
+		return std::nullopt;
 	}
-
-	TextureHandle VulkanRHIDevice::CreateTexture(const TextureDesc& desc)
+	bool VulkanRHIDevice::endFrame()
 	{
-		auto& d = *m_impl;
-		TextureResource resource = toTextureResource({}, desc);
-		if (!d.resourcesPool->createTexture(resource))
-		{
-			WJ_LOG_FATAL("CreateTexture failed: {}", desc.debugName);
-		}
-
-		if (resource.handle.index >= d.textureDescs.size())
-		{
-			d.textureDescs.resize(resource.handle.index + 1);
-		}
-		d.textureDescs[resource.handle.index] = desc;
-		return resource.handle;
+		return false;
 	}
-
-	SamplerHandle VulkanRHIDevice::CreateSampler(const SamplerDesc& desc)
+	Format VulkanRHIDevice::getBackBufferFormat()const
 	{
-		auto& d = *m_impl;
-		SamplerResource resource = toSamplerResource(desc);
-		if (!d.resourcesPool->createSampler(resource))
-		{
-			WJ_LOG_FATAL("CreateSampler failed: {}", desc.debugName);
-		}
-		return resource.handle;
+		return m_impl->backTextureFormat;
 	}
-
-	PipelineHandle VulkanRHIDevice::CreateGraphicsPipeline(const GraphicsPipelineDesc& desc)
+	void VulkanRHIDevice::resize(std::uint32_t width, std::uint32_t height)
 	{
-		auto& d = *m_impl;
-		return d.pipelineCache->createGraphicsPipeline(toGraphicsPipeline(desc));
+
 	}
-
-	void VulkanRHIDevice::Destroy(BufferHandle handle)
+	void VulkanRHIDevice::waitIdle()
 	{
-		auto& d = *m_impl;
-		d.resourcesPool->destroyBuffer(handle, d.frameSync->currentTimelineValue());
-		if (handle.index < d.bufferDescs.size())
-		{
-			d.bufferDescs[handle.index].reset();
-		}
+
 	}
-
-	void VulkanRHIDevice::Destroy(TextureHandle handle)
-	{
-		auto& d = *m_impl;
-		d.resourcesPool->destroyTexture(handle, d.frameSync->currentTimelineValue());
-		if (handle.index < d.textureDescs.size())
+}
+namespace RHI{
+	std::unique_ptr<RHIDevice> createRHIDevice(const InitResource& initRes){
+		if (initRes.instanceExtensions.empty())
 		{
-			d.textureDescs[handle.index].reset();
+			WJ_LOG_ERROR("Failed to create rhi device must write instance extension");
+			return nullptr;
 		}
-	}
-
-	void VulkanRHIDevice::Destroy(SamplerHandle handle)
-	{
-		auto& d = *m_impl;
-		d.resourcesPool->destroySampler(handle, d.frameSync->currentTimelineValue());
-	}
-
-	void VulkanRHIDevice::Destroy(PipelineHandle handle)
-	{
-		auto& d = *m_impl;
-		d.pipelineCache->destroyPipeline(handle, d.frameSync->currentTimelineValue());
-	}
-
-	void VulkanRHIDevice::UpdateBuffer(BufferHandle handle, const void* data, std::uint64_t size,
-									   std::uint64_t offset)
-	{
-		auto& d = *m_impl;
-		if (!d.resourcesPool->isBufferValid(handle))
-		{
-			WJ_LOG_FATAL("UpdateBuffer: invalid buffer handle");
-		}
-		if (handle.index >= d.bufferDescs.size() || !d.bufferDescs[handle.index])
-		{
-			WJ_LOG_FATAL("UpdateBuffer: buffer has no description");
-		}
-		const BufferDesc& desc = *d.bufferDescs[handle.index];
-		if (data == nullptr)
-		{
-			WJ_LOG_FATAL("UpdateBuffer: null data");
-		}
-		if (offset + size > desc.size)
-		{
-			WJ_LOG_FATAL("UpdateBuffer: write out of range, buffer = {}, offset = {}, size = {}",
-				desc.size, offset, size);
-		}
-
-		if (desc.property == MemoryProperty::HostVisible)
-		{
-			auto* mapped = static_cast<std::uint8_t*>(d.resourcesPool->getMapped(handle));
-			if (mapped == nullptr)
-			{
-				WJ_LOG_FATAL("UpdateBuffer: host visible buffer is not mapped");
-			}
-			memcpy(mapped + offset, data, static_cast<std::size_t>(size));
-			return;
-		}
-
-		// DeviceLocal：经 staging buffer 走 transfer 队列上载
-		if (offset != 0)
-		{
-			WJ_LOG_FATAL("UpdateBuffer: device-local upload only supports offset 0");
-		}
-		BufferResource staging{};
-		staging.size = size;
-		staging.usage = BufferUsage::TransferSrc;
-		staging.property = MemoryProperty::HostVisible;
-		staging.debugName = "updateStaging";
-		if (!d.resourcesPool->createBuffer(staging))
-		{
-			WJ_LOG_FATAL("UpdateBuffer: failed to create staging buffer");
-		}
-		d.resourcesPool->copyBuffer(staging.handle, data, size);
-		d.upload->uploadBuffer(d.resourcesPool->getBuffer(staging.handle),
-			d.resourcesPool->getBuffer(handle), size);
-		d.resourcesPool->destroyBuffer(staging.handle, d.frameSync->currentTimelineValue());
-	}
-
-	void VulkanRHIDevice::UploadTexture(TextureHandle handle, const void* data, std::uint64_t size,
-										std::uint32_t mip, std::uint32_t layer)
-	{
-		auto& d = *m_impl;
-		if (!d.resourcesPool->isTextureValid(handle))
-		{
-			WJ_LOG_FATAL("UploadTexture: invalid texture handle");
-		}
-		if (handle.index >= d.textureDescs.size() || !d.textureDescs[handle.index])
-		{
-			WJ_LOG_FATAL("UploadTexture: swapchain images cannot be uploaded");
-		}
-		const TextureDesc& desc = *d.textureDescs[handle.index];
-		// 上传路径只支持单 mip 第 0 层：没有为各 mip 约定 buffer 偏移
-		if (desc.mipLevels != 1)
-		{
-			WJ_LOG_FATAL("UploadTexture: only single-mip textures are supported (mipLevels = {})", desc.mipLevels);
-		}
-		if (mip != 0 || layer != 0)
-		{
-			WJ_LOG_FATAL("UploadTexture: only mip 0 / layer 0 uploads are supported");
-		}
-		if (data == nullptr)
-		{
-			WJ_LOG_FATAL("UploadTexture: null data");
-		}
-
-		BufferResource staging{};
-		staging.size = size;
-		staging.usage = BufferUsage::TransferSrc;
-		staging.property = MemoryProperty::HostVisible;
-		staging.debugName = "textureStaging";
-		if (!d.resourcesPool->createBuffer(staging))
-		{
-			WJ_LOG_FATAL("UploadTexture: failed to create staging buffer");
-		}
-		d.resourcesPool->copyBuffer(staging.handle, data, size);
-
-		TextureResource texture = toTextureResource(handle, desc);
-		if (!d.upload->copyBufferToImage(staging.handle, texture))
-		{
-			WJ_LOG_FATAL("UploadTexture: copyBufferToImage failed");
-		}
-		d.resourcesPool->destroyBuffer(staging.handle, d.frameSync->currentTimelineValue());
-	}
-
-	void* VulkanRHIDevice::Map(BufferHandle handle)
-	{
-		auto& d = *m_impl;
-		if (!d.resourcesPool->isBufferValid(handle))
-		{
-			WJ_LOG_FATAL("Map: invalid buffer handle");
-		}
-		return d.resourcesPool->getMapped(handle);
-	}
-
-	std::optional<RHIDevice::Frame> VulkanRHIDevice::BeginFrame()
-	{
-		auto& d = *m_impl;
-		// 释放已过时间线的资源
-		d.deferredDeleter->deferredDeletion(d.device->get(), d.frameSync->timelineSemaphore());
-
-		auto internal = d.frameSync->frameBegin(*d.swapchain);
-		if (!internal)
-		{
-			return std::nullopt;
-		}
-
-		internal->image = d.swapchain->image(internal->imageIndex);
-		internal->imageView = d.swapchain->view(internal->imageIndex);
-		internal->area = d.swapchain->area();
-		internal->commandList = d.commandLists[internal->frameIndex].get();
-		internal->commandList->begin();
-
-		RHIDevice::Frame frame;
-		frame.commandList = internal->commandList;
-		frame.backBuffer = d.backBuffers[internal->imageIndex];
-		frame.frameIndex = internal->frameIndex;
-		frame.extent = d.swapchain->extent();
-
-		d.internalFrame = *internal;
-		return frame;
-	}
-
-	bool VulkanRHIDevice::EndFrame()
-	{
-		auto& d = *m_impl;
-		if (!d.internalFrame)
-		{
-			WJ_LOG_FATAL("EndFrame called without a successful BeginFrame");
-		}
-		RHI::Frame frame = *d.internalFrame;
-		d.internalFrame.reset();
-
-		frame.commandBuffer = frame.commandList->end();
-		return d.frameSync->frameEnd(frame, *d.swapchain);
-	}
-
-	Format VulkanRHIDevice::GetBackBufferFormat() const
-	{
-		return m_impl->backBufferFormat;
-	}
-
-	void VulkanRHIDevice::Resize(std::uint32_t width, std::uint32_t height)
-	{
-		auto& d = *m_impl;
-		if (d.internalFrame)
-		{
-			WJ_LOG_FATAL("Resize called between BeginFrame and EndFrame");
-		}
-		// 旧交换链图像可能仍被在途帧引用
-		vkQueueWaitIdle(d.device->graphics().handle);
-		d.unregisterBackBuffers();
-
-		auto next = std::make_unique<Swapchain>(*d.device, Extent2D{ width, height }, d.swapchain->get());
-		d.swapchain = std::move(next);
-		d.registerBackBuffers();
-		d.backBufferFormat = vkToUserFormat(d.swapchain->format());
-	}
-
-	void VulkanRHIDevice::WaitIdle()
-	{
-		vkDeviceWaitIdle(m_impl->device->get());
-	}
-
-	std::unique_ptr<RHIDevice> RHIDevice::InitRHIDevice(const InitResource& initRes)
-	{
-		return std::make_unique<VulkanRHIDevice>(initRes);
+		return std::make_unique<Vulkan::VulkanRHIDevice>(initRes);
 	}
 }

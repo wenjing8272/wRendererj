@@ -13,7 +13,7 @@
 #include <iostream>
 #include <stdexcept>
 
-namespace RHI {
+namespace RHI::Vulkan {
 
 	// Use the vk-bootstrap library to cut out the tedious initialization boilerpate
 	// Use the VMA (Vulkan Memory Allocator) library to manage memory resources.

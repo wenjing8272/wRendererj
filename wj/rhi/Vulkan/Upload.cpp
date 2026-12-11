@@ -6,7 +6,7 @@
 
 #include<stdexcept>
 
-namespace RHI {
+namespace RHI::Vulkan {
 	namespace {
 		void recordImageTransition(
 			VkCommandBuffer commandBuffer,

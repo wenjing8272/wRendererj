@@ -2,7 +2,7 @@
 #include<vulkan/vulkan.h>
 #include<RHIResource.h>
 
-namespace RHI {
+namespace RHI::Vulkan {
 
 	class ResourcesPool;
 

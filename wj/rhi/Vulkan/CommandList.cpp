@@ -6,7 +6,7 @@
 
 #include<stdexcept>
 
-namespace RHI {
+namespace RHI::Vulkan {
 	CommandList::CommandList(VkDevice device, std::uint32_t graphicsQueueFamily, VkCommandBuffer commandBuffer,
 							 ResourcesPool& resources, PipelineCache& pipelineCaches):
 	m_device(device),

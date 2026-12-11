@@ -6,7 +6,7 @@
 
 #include<stdexcept>
 
-namespace RHI {
+namespace RHI::Vulkan {
 
 	FrameSync::FrameSync(VkDevice device,VkQueue graphicsQueue):m_device(device),m_graphicsQueue(graphicsQueue)
 	{

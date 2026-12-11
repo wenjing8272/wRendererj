@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-namespace RHI {
+namespace RHI::Vulkan {
 	// The Device object creates and owns the instance, surface, physicalDevice,
     // device, allocator, and queue info.
  	// The object has the longest lifetime — it must outlive all resource objects.

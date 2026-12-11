@@ -5,9 +5,9 @@
 
 #include<vector>
 
-namespace RHI {
+namespace RHI::Vulkan {
 
-	//Transfer user to vulkan 
+	//Transfer user to vulkan
 	VkBufferUsageFlags userToVK(BufferUsage bufferUsage);
 	VkImageUsageFlags userToVK(TextureUsage textureUsage);
 	VkImageAspectFlags userToVK(AspectFlags aspectFlags);

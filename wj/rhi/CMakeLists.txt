@@ -13,6 +13,7 @@ add_library(RHI STATIC
     Vulkan/DeferredDeleter.cpp
     Vulkan/VMAImpl.cpp
     Vulkan/VulkanRHIDevice.cpp
+    Vulkan/VulkanRHICommandList.cpp
     RHIDevice.h
     RHIResource.h
 )

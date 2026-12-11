@@ -12,7 +12,7 @@
 #include<array>
 #include<optional>
 
-namespace RHI {
+namespace RHI::Vulkan {
 	class Device;
 
 	class Swapchain;

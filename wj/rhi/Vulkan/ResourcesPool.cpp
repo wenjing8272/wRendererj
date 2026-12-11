@@ -10,7 +10,7 @@
 #include<fstream>
 #include<array>
 
-namespace RHI {
+namespace RHI::Vulkan {
 	//Device::Device
 	ResourcesPool::ResourcesPool(VkDevice device,
 								 VkCommandPool commandPool,
@@ -220,6 +220,8 @@ namespace RHI {
 		{
 			bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 		}
+
+		bufferRecord.property = deviceLocal? VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT:VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT;
 
 		VmaAllocationCreateInfo allocationCreateInfo{};
 		if (deviceLocal)

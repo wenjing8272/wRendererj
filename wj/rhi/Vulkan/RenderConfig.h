@@ -3,7 +3,7 @@
 #include<cstdint>
 #include<vulkan/vulkan.h>
 
-namespace RHI {
+namespace RHI::Vulkan {
 
 	class CommandList;
 

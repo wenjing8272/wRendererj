@@ -7,7 +7,7 @@
 #include<cassert>
 #include<fstream>
 
-namespace RHI {
+namespace RHI::Vulkan {
 
 	PipelineCache::PipelineCache(VkDevice device, const std::vector<VkDescriptorSetLayout>& setLayouts,
 		const VkPushConstantRange& pushRange, DeferredDeleter& deferredDeleter):

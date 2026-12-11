@@ -45,7 +45,7 @@ int main()
 		manager.loadglTF("Asset/DamagedHelmet/DamagedHelmet.gltf");
 		bool swapchainDirty = false;
 		wrj::WindowManager windowManager(1920, 1080);
-		RHI::RenderContext renderContext;
+		RHI::Vulkan::RenderContext renderContext;
 		windowManager.createWindow();
 		auto initFramebufferSize = windowManager.getFramebufferSize();
 		Scene::Camera camera{ initFramebufferSize.width,initFramebufferSize.height };
@@ -56,14 +56,16 @@ int main()
 		initRes.appName = " wRenderj";
 		renderContext.initRenderContext(initRes, windowManager.getRequiredInstanceExtensions());
 
+		//wrj::WindowManager testWindow(100, 100);
+		//testWindow.createWindow();
 		//RHI::InitResource testRHI{
-		//	.native = windowManager.getNativeResources(),
-		//	.frameBufferWidth = initFramebufferSize.width,
-		//	.frameBufferHeight = initFramebufferSize.height,
+		//	.native = testWindow.getNativeResources(),
+		//	.frameBufferWidth = testWindow.getFramebufferSize().width,
+		//	.frameBufferHeight = testWindow.getFramebufferSize().height,
 		//	.appName = "testRHI",
-		//	.instanceExtensions = windowManager.getRequiredInstanceExtensions()
+		//	.instanceExtensions = testWindow.getRequiredInstanceExtensions()
 		//};
-		//auto testRHIDevice = RHI::RHIDevice::InitRHIDevice(testRHI);
+		//auto testRHIDevice = RHI::createRHIDevice(testRHI);
 
 		std::vector<RHI::DynamicState> dynamics = { RHI::DynamicState::Viewport,RHI::DynamicState::Scissor };
 

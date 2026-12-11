@@ -5,7 +5,7 @@
 
 #include <stdexcept>
 
-namespace RHI {
+namespace RHI::Vulkan {
 
 	Swapchain::Swapchain(const Device& device, std::optional<Extent2D> desiredExtent, VkSwapchainKHR old)
 		: m_device(&device) {

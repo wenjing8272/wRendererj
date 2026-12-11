@@ -1,7 +1,7 @@
 #include"Common.hpp"
 #include<Logger.h>
 
-namespace RHI {
+namespace RHI::Vulkan {
 	VkBufferUsageFlags userToVK(BufferUsage bufferUsage)
 	{
 		VkBufferUsageFlags result{};

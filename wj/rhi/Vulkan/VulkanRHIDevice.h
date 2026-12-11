@@ -3,7 +3,7 @@
 
 #include <memory>
 
-namespace RHI {
+namespace RHI::Vulkan {
 	// Vulkan 后端。构造后拥有实例、设备、交换链和帧同步对象；
 	// InitResource::instanceExtensions 必须包含窗口系统要求的实例扩展。
 	class VulkanRHIDevice final : public RHIDevice
@@ -17,26 +17,26 @@ namespace RHI {
 		VulkanRHIDevice(VulkanRHIDevice&&) = delete;
 		VulkanRHIDevice& operator=(VulkanRHIDevice&&) = delete;
 
-		BufferHandle CreateBuffer(const BufferDesc& desc, const void* initialData) override;
-		TextureHandle CreateTexture(const TextureDesc& desc) override;
-		SamplerHandle CreateSampler(const SamplerDesc& desc) override;
-		PipelineHandle CreateGraphicsPipeline(const GraphicsPipelineDesc& desc) override;
+		BufferHandle createBuffer(const BufferDesc& desc, const void* initialData) override;
+		TextureHandle createTexture(const TextureDesc& desc) override;
+		SamplerHandle createSampler(const SamplerDesc& desc) override;
+		PipelineHandle createGraphicsPipeline(const GraphicsPipelineDesc& desc) override;
 
-		void Destroy(BufferHandle handle) override;
-		void Destroy(TextureHandle handle) override;
-		void Destroy(SamplerHandle handle) override;
-		void Destroy(PipelineHandle handle) override;
+		void destroy(BufferHandle handle) override;
+		void destroy(TextureHandle handle) override;
+		void destroy(SamplerHandle handle) override;
+		void destroy(PipelineHandle handle) override;
 
-		void UpdateBuffer(BufferHandle handle, const void* data, std::uint64_t size, std::uint64_t offset) override;
-		void UploadTexture(TextureHandle handle, const void* data, std::uint64_t size,
+		void updateBuffer(BufferHandle handle, const void* data, std::uint64_t size, std::uint64_t offset) override;
+		void uploadTexture(TextureHandle handle, const void* data, std::uint64_t size,
 						   std::uint32_t mip, std::uint32_t layer) override;
-		void* Map(BufferHandle handle) override;
+		void* map(BufferHandle handle) override;
 
-		std::optional<Frame> BeginFrame() override;
-		bool EndFrame() override;
-		Format GetBackBufferFormat() const override;
-		void Resize(std::uint32_t width, std::uint32_t height) override;
-		void WaitIdle() override;
+		std::optional<Frame> beginFrame() override;
+		bool endFrame() override;
+		Format getBackBufferFormat() const override;
+		void resize(std::uint32_t width, std::uint32_t height) override;
+		void waitIdle() override;
 
 	private:
 		struct Impl;

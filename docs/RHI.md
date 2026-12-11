@@ -26,3 +26,23 @@ Vulkan：
 	Upload：上传资源
 
 ```
+
+## RHIDevice.h
+
+	作为公共接口提供，图形API的服务：
+	
+	创建和销毁Buffer，Texture，Pipeline等这些图形资源，
+	返回句柄(将Vulkan实现隐藏在后端，并且方便管理和重用)
+
+	提供中间交换链接口，在Present失败，或者开始获取交换链失败，
+	需要重新获取窗口大小重建交换链
+
+	获取交换链格式的接口（交换链的Extent一般和传入的窗口Extent相同，暂时没有提供接口，
+	TextureHandle在CommandList会提供这一帧的可绘制的交换链，也没有提供）
+	（交换链的Image，以及ImageView统一在ResourcesPool里面管理，在重建交换链的时候
+	会注销并重新创建交换链获取注册
+	）
+
+## VulkanRHIDevice.h / VulkanRHIDevice.cpp
+	具体后端接口实现
+

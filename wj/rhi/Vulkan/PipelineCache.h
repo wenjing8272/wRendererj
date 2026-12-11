@@ -5,7 +5,7 @@
 
 #include<vector>
 
-namespace RHI {
+namespace RHI::Vulkan {
 	class DeferredDeleter;
 
 	struct PipelineRecord

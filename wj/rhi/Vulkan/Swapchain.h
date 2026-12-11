@@ -8,7 +8,7 @@
 #include <optional>
 #include <vector>
 
-namespace RHI {
+namespace RHI::Vulkan {
 	class Device;
 
 	// Window object: owns the VkSwapchainKHR, the swapchain images, the image views,

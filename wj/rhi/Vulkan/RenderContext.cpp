@@ -14,7 +14,7 @@
 
 #include <iostream>
 
-namespace RHI {
+namespace RHI::Vulkan {
 
     RenderContext::RenderContext() = default;
     // Destruction order must be child-before-creator:
@@ -211,4 +211,4 @@ namespace RHI {
     {
         m_resourcesPool->destroyTexture(textureHandle, m_frameSync->currentTimelineValue());
     }
-} // namespace RHI
+} // namespace RHI::Vulkan
