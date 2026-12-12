@@ -2,6 +2,39 @@
 #include<Logger.h>
 
 namespace RHI::Vulkan {
+
+	VkFormat userToVK(Format format)
+	{
+		switch (format)
+		{
+		case Format::R8G8B8A8_UNorm:
+			return VK_FORMAT_R8G8B8A8_UNORM;
+		case Format::R8G8B8A8_SRGB:
+			return VK_FORMAT_R8G8B8A8_SRGB;
+		case Format::B8G8R8A8_UNorm:
+			return VK_FORMAT_B8G8R8A8_UNORM;
+		case Format::B8G8R8A8_SRGB:
+			return VK_FORMAT_B8G8R8A8_SRGB;
+		case Format::R16G16B16A16_SFloat:
+			return VK_FORMAT_R16G16B16A16_SFLOAT;
+		case Format::R32G32B32A32_SFloat:
+			return VK_FORMAT_R32G32B32A32_SFLOAT;
+		case Format::R8G8_UNorm:
+			return VK_FORMAT_R8G8_UNORM;
+		case Format::D32_SFloat:
+			return VK_FORMAT_D32_SFLOAT;
+		case Format::Undefined:
+			return VK_FORMAT_UNDEFINED;
+		case Format::R32G32_SFloat:
+			return VK_FORMAT_R32G32_SFLOAT;
+		case Format::R32G32B32_SFloat:
+			return VK_FORMAT_R32G32B32_SFLOAT;
+		default:
+			WJ_LOG_ERROR("format use default: R8G8B8A8_SRGB");
+			return VK_FORMAT_R8G8B8A8_SRGB;
+		}
+	}
+
 	VkBufferUsageFlags userToVK(BufferUsage bufferUsage)
 	{
 		VkBufferUsageFlags result{};
@@ -56,37 +89,6 @@ namespace RHI::Vulkan {
 		default:
 			WJ_LOG_ERROR("memory property use default: device local");
 			return VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
-		}
-	}
-	VkFormat userToVK(Format format)
-	{
-		switch (format)
-		{
-		case Format::R8G8B8A8_UNorm:
-			return VK_FORMAT_R8G8B8A8_UNORM;
-		case Format::R8G8B8A8_SRGB:
-			return VK_FORMAT_R8G8B8A8_SRGB;
-		case Format::B8G8R8A8_UNorm:
-			return VK_FORMAT_B8G8R8A8_UNORM;
-		case Format::B8G8R8A8_SRGB:
-			return VK_FORMAT_B8G8R8A8_SRGB;
-		case Format::R16G16B16A16_SFloat:
-			return VK_FORMAT_R16G16B16A16_SFLOAT;
-		case Format::R32G32B32A32_SFloat:
-			return VK_FORMAT_R32G32B32A32_SFLOAT;
-		case Format::R8G8_UNorm:
-			return VK_FORMAT_R8G8_UNORM;
-		case Format::D32_SFloat:
-			return VK_FORMAT_D32_SFLOAT;
-		case Format::Undefined:
-			return VK_FORMAT_UNDEFINED;
-        case Format::R32G32_SFloat:
-            return VK_FORMAT_R32G32_SFLOAT;
-        case Format::R32G32B32_SFloat:
-            return VK_FORMAT_R32G32B32_SFLOAT;
-		default:
-			WJ_LOG_ERROR("format use default: R8G8B8A8_SRGB");
-			return VK_FORMAT_R8G8B8A8_SRGB;
 		}
 	}
 	Format vkToUserFormat(VkFormat format)

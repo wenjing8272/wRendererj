@@ -9,13 +9,10 @@
 #include<SceneManager.h>
 #include<Logger.h>
 
-//#include <iostream>
-//#include<filesystem>
-//#include<fstream>
+#include"render.h"
+
 #include<vector>
 #include<string>
-//#include<unordered_map>
-//#include<thread>
 #include<chrono>
 #include<cstring>
 
@@ -43,7 +40,7 @@ int main()
 		Scene::SceneManager manager{};
 		manager.loadglTF("Asset/DamagedHelmet/DamagedHelmet.gltf");
 		bool swapchainDirty = false;
-		wrj::WindowManager windowManager(1920, 1080);
+		Platform::WindowManager windowManager(1920, 1080);
 		windowManager.createWindow();
 		auto initFramebufferSize = windowManager.getFramebufferSize();
 		Scene::Camera camera{ initFramebufferSize.width,initFramebufferSize.height };
@@ -158,7 +155,7 @@ int main()
 		device->uploadBuffer(stagingMaterial, materialBuffer, materialSize);
 		device->destroy(stagingMaterial);
 
-		if (!device->writebindlessDescriptorSet(gTextures, samplerHandle, materialBuffer))
+		if (!device->writeBindlessDescriptorSet(gTextures, samplerHandle, materialBuffer))
 		{
 			WJ_LOG_ERROR("write texture descriptor failed");
 		}
@@ -179,6 +176,8 @@ int main()
 		auto lastTime = std::chrono::steady_clock::now();
 		WJ_LOG_DEBUG("material size: {}", sizeof(Material));
 
+		Render::Renderer renderer{*device};
+
 		while (!windowManager.windowShouldClose())
 		{
 			const auto nowTime = std::chrono::steady_clock::now();
@@ -195,10 +194,10 @@ int main()
 				while (framebufferSize.width == 0 || framebufferSize.height == 0)
 				{
 					windowManager.waitEvents();
-					if (windowManager.windowShouldClose())
-					{
-						return 0;
-					}
+					//if (windowManager.windowShouldClose())
+					//{
+					//	return 0;
+					//}
 					framebufferSize = windowManager.getFramebufferSize();
 				}
 				WJ_LOG_DEBUG("recreate swapchain");

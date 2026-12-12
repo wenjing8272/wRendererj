@@ -2,7 +2,7 @@
 #include <array>
 #include <GLFW/glfw3.h>
 
-namespace wrj {
+namespace Platform {
 	struct CursorPosition
 	{
 		double x{ 0.0 };
@@ -24,6 +24,7 @@ namespace wrj {
 		CursorPosition getCursorPosition() const;
 		// 取走"帧缓冲尺寸已变化"标志（读后清零）
 		bool consumeFramebufferResized();
+
 
 	private:
 		static Input* fromWindow(GLFWwindow* window);

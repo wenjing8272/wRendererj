@@ -34,7 +34,7 @@ namespace RHI::Vulkan {
 		void* map(BufferHandle handle) override;
 
 		bool writeFrameDescriptorSet(const std::vector<BufferHandle>& uniformBuffers) override;
-		bool writebindlessDescriptorSet(const std::vector<TextureHandle>& textures,
+		bool writeBindlessDescriptorSet(const std::vector<TextureHandle>& textures,
 										SamplerHandle sampler, BufferHandle materialBuffer) override;
 
 		std::optional<RHIFrame> beginFrame() override;

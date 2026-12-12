@@ -7,7 +7,7 @@
 
 #include "RHITypes.h"
 
-namespace wrj {
+namespace Platform {
 	class Input;
 
 	class WindowManager
@@ -30,6 +30,7 @@ namespace wrj {
 
 		const bool windowShouldClose() const;
 		void pollEvents() const;
+
 		const RHI::Extent2D getFramebufferSize() const;
 		void waitEvents() const;
 

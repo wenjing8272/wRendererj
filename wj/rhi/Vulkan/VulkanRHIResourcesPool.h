@@ -65,23 +65,17 @@ namespace RHI::Vulkan {
 
 		bool isBufferValid(BufferHandle bufferHandle);
 		VkBuffer getBuffer(BufferHandle bufferHandle);
-		bool isBufferHostVisible(BufferHandle bufferHandle)
-		{
-			if (!isBufferValid(bufferHandle))
-			{
-				return false;
-			}
-			return (m_buffers[bufferHandle.index].property & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0;
-		}
+		VkDeviceSize getBufferSize(BufferHandle bufferHandle)const;
+		bool isBufferHostVisible(BufferHandle bufferHandle);
 
 		bool isSamplerValid(SamplerHandle samplerHandle);
 		bool isTextureValid(TextureHandle textureHandle);
 
 		VkImage getTexture(TextureHandle textureHandle)const { return m_images[textureHandle.index].image; }
 		VkImageView getTextureView(TextureHandle textureHandle)const { return m_images[textureHandle.index].imageView; }
-		// 供上传路径使用：从记录里还原 extent/aspect/mip/layer
+
 		TextureResource getTextureResource(TextureHandle textureHandle)const;
-		// 仅对 HostVisible buffer 返回非空；指针在 Destroy 之前一直有效。
+
 		void* getMapped(BufferHandle bufferHandle);
 		// retireValue：GPU 时间线上该资源最后一次被使用的那一帧的 signal 值。
 		// 立即让句柄失效，实际销毁延迟到时间线越过该值。
@@ -95,9 +89,7 @@ namespace RHI::Vulkan {
 		void unregisterExternalTexture(TextureHandle textureHandle);
 
 		bool writeFrameDescriptorSet(const std::vector<BufferHandle>& uniformBuffers);
-		bool writebindlessDescriptorSet(const std::vector<TextureHandle>& textures, SamplerHandle sampler, BufferHandle materialBuffer);
-
-		void copyBuffer(BufferHandle copyBuffer, const void* data, VkDeviceSize dataSize);
+		bool writeBindlessDescriptorSet(const std::vector<TextureHandle>& textures, SamplerHandle sampler, BufferHandle materialBuffer);
 
 		const std::vector<VkDescriptorSetLayout>& getSetLayouts()const { return setLayouts; }
 		const VkPushConstantRange& getPushRange()const { return pushRange; }
@@ -106,7 +98,6 @@ namespace RHI::Vulkan {
 		const VkDescriptorSet getBindlessSet()const { return bindlessDescriptorSet; }
 	private:
 		void destroy();
-		VkDescriptorType JSONToVK(const std::string& type);
 		VkDevice m_device{ VK_NULL_HANDLE };
 		VkCommandPool m_commandPool{ VK_NULL_HANDLE };
 		VkQueue m_graphicsQueue{ VK_NULL_HANDLE };

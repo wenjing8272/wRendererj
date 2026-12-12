@@ -13,6 +13,7 @@ wRendererj/
 ├─ wj/
 │  ├─ core/                # Logger
 │  ├─ platform/            # 窗口、输入（GLFW 封装）
+│  ├─render/             # 管理渲染逻辑，在main里面初始化window，RHIDevice，并且加载数据
 │  ├─ rhi/
 │  │  ├─ include/          # 对外接口（PUBLIC 导出）
 │  │  └─ Vulkan/           # Vulkan 后端实现（PRIVATE，不导出）

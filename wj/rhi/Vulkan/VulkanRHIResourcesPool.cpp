@@ -7,7 +7,6 @@
 
 #include<cassert>
 #include<stdexcept>
-#include<fstream>
 #include<array>
 
 namespace RHI::Vulkan {
@@ -194,11 +193,6 @@ namespace RHI::Vulkan {
 		}
 	}
 
-	VkDescriptorType VulkanRHIResourcesPool::JSONToVK(const std::string& type)
-	{
-		return VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-	}
-
 	BufferHandle VulkanRHIResourcesPool::createBuffer(const BufferResource& bufferRes)
 	{
 		const auto index = acquireIndex(m_buffers);
@@ -354,46 +348,35 @@ namespace RHI::Vulkan {
 		return { imageIndex,imageRecord.generation };
 	}
 
-	void VulkanRHIResourcesPool::copyBuffer(BufferHandle copyBuffer, const void* data, VkDeviceSize dataSize)
-	{
-		if (!isBufferValid(copyBuffer))
-		{
-			WJ_LOG_FATAL("copyBuffer: invalid buffer handle");
-		}
-		auto& buffer = m_buffers[copyBuffer.index];
-		if (dataSize != buffer.size)
-		{
-			WJ_LOG_FATAL("copyBuffer: size mismatch, buffer = {}, data = {}", buffer.size, dataSize);
-		}
-		if (data == nullptr)
-		{
-			WJ_LOG_FATAL("copyBuffer: null data");
-		}
-		if (buffer.mapped == nullptr)
-		{
-			WJ_LOG_FATAL("copyBuffer: buffer is not host visible");
-		}
-		memcpy(buffer.mapped, data, dataSize);
-	}
 	bool VulkanRHIResourcesPool::isBufferValid(BufferHandle bufferHandle)
 	{
-		if (bufferHandle.index >= m_buffers.size())return false;
-		return m_buffers[bufferHandle.index].alive && m_buffers[bufferHandle.index].generation == bufferHandle.generation;
+		return handleIsValid(m_buffers, bufferHandle);
 	}
 	VkBuffer VulkanRHIResourcesPool::getBuffer(BufferHandle bufferHandle)
 	{
 		return m_buffers[bufferHandle.index].buffer;
 	}
+	VkDeviceSize VulkanRHIResourcesPool::getBufferSize(BufferHandle bufferHandle)const
+	{
+		return m_buffers[bufferHandle.index].size;
+	}
 
 	bool VulkanRHIResourcesPool::isSamplerValid(SamplerHandle samplerHandle)
 	{
-		if (samplerHandle.index >= m_samplers.size())return false;
-		return m_samplers[samplerHandle.index].generation == samplerHandle.generation && m_samplers[samplerHandle.index].alive;
+		return handleIsValid(m_samplers, samplerHandle);
 	}
 	bool VulkanRHIResourcesPool::isTextureValid(TextureHandle textureHandle)
 	{
-		if (textureHandle.index >= m_images.size())return false;
-		return m_images[textureHandle.index].generation == textureHandle.generation && m_images[textureHandle.index].alive;
+		return handleIsValid(m_images, textureHandle);
+	}
+
+	bool VulkanRHIResourcesPool::isBufferHostVisible(BufferHandle handle)
+	{
+		if (!isBufferValid(handle))
+		{
+			return false;
+		}
+		return (m_buffers[handle.index].property & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) != 0;
 	}
 
 	TextureResource VulkanRHIResourcesPool::getTextureResource(TextureHandle textureHandle)const
@@ -411,8 +394,8 @@ namespace RHI::Vulkan {
 	{
 		if (!isBufferValid(bufferHandle))return;
 		auto& buffer = m_buffers[bufferHandle.index];
-		// 句柄立即失效，槽位可被 acquireIndex 复用（generation 自增）；
-		// 真实对象按值捕获捕获进删除队列，不会误删复用后的新 buffer
+
+		// 将Vulkan支援移到删除队列，将Buffer池内的位置空出来
 		const VkBuffer vkBuffer = buffer.buffer;
 		const VmaAllocation allocation = buffer.allocation;
 		buffer.alive = false;
@@ -420,6 +403,7 @@ namespace RHI::Vulkan {
 		buffer.allocation = VK_NULL_HANDLE;
 		buffer.mapped = nullptr;
 
+		// 配置资源销毁的回调函数
 		m_deferredDeleter->push(retireValue, [allocator = m_allocator, vkBuffer, allocation]() {
 			vmaDestroyBuffer(allocator, vkBuffer, allocation);
 		});
@@ -482,7 +466,7 @@ namespace RHI::Vulkan {
 		return true;
 	}
 
-	bool VulkanRHIResourcesPool::writebindlessDescriptorSet(const std::vector<TextureHandle>& textures, SamplerHandle sampler,BufferHandle materialBuffer)
+	bool VulkanRHIResourcesPool::writeBindlessDescriptorSet(const std::vector<TextureHandle>& textures, SamplerHandle sampler,BufferHandle materialBuffer)
 	{
 		std::array<VkWriteDescriptorSet, bindlessNum> writeSets;
 

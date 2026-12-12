@@ -56,7 +56,7 @@ namespace RHI {
 
 		// ---------- 描述符写入 ----------
 		virtual bool writeFrameDescriptorSet(const std::vector<BufferHandle>& uniformBuffers) = 0;
-		virtual bool writebindlessDescriptorSet(const std::vector<TextureHandle>& textures,
+		virtual bool writeBindlessDescriptorSet(const std::vector<TextureHandle>& textures,
 												SamplerHandle sampler, BufferHandle materialBuffer) = 0;
 
 		// ---------- 帧 ----------

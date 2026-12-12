@@ -1,6 +1,6 @@
 #include "Input.h"
 
-namespace wrj {
+namespace Platform {
 	Input::Input(GLFWwindow* window) : m_window(window)
 	{
 		glfwSetWindowUserPointer(m_window, this);

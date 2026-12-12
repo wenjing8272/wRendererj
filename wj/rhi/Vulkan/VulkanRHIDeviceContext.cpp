@@ -10,7 +10,6 @@
 
 #include <Logger.h>
 
-#include <iostream>
 #include <stdexcept>
 
 namespace RHI::Vulkan {

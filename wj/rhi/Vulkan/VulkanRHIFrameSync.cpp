@@ -145,7 +145,7 @@ namespace RHI::Vulkan {
 
 		return presented;
 	}
-	const bool VulkanRHIFrameSync::waitTimeline(std::uint64_t value)const
+	bool VulkanRHIFrameSync::waitTimeline(std::uint64_t value)const
 	{
 		std::uint64_t v = value;
 		VkSemaphoreWaitInfo waitInfo{};

@@ -33,7 +33,7 @@ namespace RHI::Vulkan {
 		const VkPipelineLayout getPipelineLayout()const { return m_pipelineLayout; }
 	private:
 		void createPipelineLayout(const std::vector<VkDescriptorSetLayout>& setLayouts, const VkPushConstantRange& pushRange);
-		const std::vector<std::uint32_t> readShader(const std::filesystem::path& shaderFile);
+		std::vector<std::uint32_t> readShader(const std::filesystem::path& shaderFile);
 
 		VkDevice m_device{ VK_NULL_HANDLE };
 		VulkanRHIDeferredDeleter* m_deferredDeleter{ nullptr };

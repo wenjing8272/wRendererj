@@ -1,5 +1,5 @@
 # Vulkan 及第三方库在根 external/ 中定义，这里只链接
-# RHI 是模块库，由顶层 CMakeLists.txt 里的主程序链接
+# RHI 为模块库，由顶层 CMakeLists.txt 里的主程序链接
 add_library(RHI STATIC
     Vulkan/VulkanRHICommon.cpp
     Vulkan/VulkanRHIVMAImpl.cpp
@@ -19,7 +19,7 @@ add_library(RHI STATIC
     include/RHIResource.h
 )
 
-# include/ 是对外接口，公开给依赖方；后端私有头不导出
+# include/ 放对外接口
 target_include_directories(RHI
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -27,7 +27,7 @@ target_include_directories(RHI
         ${CMAKE_CURRENT_SOURCE_DIR}/Vulkan
 )
 
-# Vulkan 相关库只被 RHI 内部实现使用，不向依赖方传递
+# Vulkan 相关库只被 RHI 内部实现使用
 target_link_libraries(RHI
     PUBLIC
         Core

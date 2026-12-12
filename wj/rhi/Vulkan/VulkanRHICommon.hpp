@@ -7,6 +7,9 @@
 
 namespace RHI::Vulkan {
 
+	// Transfer vulkan to user
+	Format vkToUserFormat(VkFormat format);
+
 	//Transfer user to vulkan
 	VkBufferUsageFlags userToVK(BufferUsage bufferUsage);
 	VkImageUsageFlags userToVK(TextureUsage textureUsage);
@@ -14,8 +17,6 @@ namespace RHI::Vulkan {
 	VkShaderStageFlags userToVK(ShaderStage shaderStage);
 	VkMemoryPropertyFlags userToVK(MemoryProperty memoryUsage);
 	VkFormat userToVK(Format format);
-	// 反向映射：交换链格式由 surface 决定，后端用它换算回 Format 暴露给上层。
-	Format vkToUserFormat(VkFormat format);
 	VkPrimitiveTopology userToVK(PrimitiveTopology topology);
 	VkDynamicState userToVK(DynamicState dynamic);
 	VkCullModeFlags userToVK(CullMode cullMode);
@@ -131,6 +132,15 @@ namespace RHI::Vulkan {
 	inline void hashCombine(std::uint64_t& seed, std::uint64_t value)
 	{
 		seed ^= value + 0x9e3779b97f4a7c15 + (seed << 6) + (seed >> 2);
+	}
+
+	// 句柄记录是否有效：槽位在范围内、存活、且 generation 与句柄一致
+	template<class Handle, class Record>
+	inline bool handleIsValid(const std::vector<Record>& records, Handle handle)
+	{
+		return handle.index < records.size()
+			&& records[handle.index].alive
+			&& records[handle.index].generation == handle.generation;
 	}
 
 	//Mapppine index

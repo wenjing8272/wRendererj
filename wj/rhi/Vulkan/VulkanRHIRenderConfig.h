@@ -17,8 +17,6 @@ namespace RHI::Vulkan {
 		VkSemaphore renderFinished{ VK_NULL_HANDLE };
 		VkCommandBuffer commandBuffer{ VK_NULL_HANDLE };
 
-		VkImage image{ VK_NULL_HANDLE };
-		VkImageView imageView{ VK_NULL_HANDLE };
 		Area2D area{};
 		VulkanRHICommandList* commandList{ nullptr };
 	};

@@ -25,7 +25,7 @@ namespace RHI::Vulkan {
 		std::uint64_t currentTimelineValue() const { return m_timeValue; }
 		VkSemaphore timelineSemaphore() const { return m_graphicsSemaphore; }
 	private:
-		const bool waitTimeline(std::uint64_t value)const;
+		bool waitTimeline(std::uint64_t value)const;
 		void destroy();
 		struct Slot
 		{

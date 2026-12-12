@@ -4,6 +4,7 @@
 
 #include<Logger.h>
 
+#include<cstring>
 #include<stdexcept>
 
 namespace RHI::Vulkan {
@@ -61,8 +62,12 @@ namespace RHI::Vulkan {
 	 @param dstBuffer device local buffer
 	 @param bufferSize data size
 	*/
-	void VulkanRHIUpload::uploadBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer,VkDeviceSize bufferSize)
+	void VulkanRHIUpload::uploadBuffer(BufferHandle srcBuffer, BufferHandle dstBuffer, VkDeviceSize bufferSize)
 	{
+		if (!resourcesPool->isBufferValid(srcBuffer) || !resourcesPool->isBufferValid(dstBuffer))
+		{
+			WJ_LOG_FATAL("src or dst buffer no valid");
+		}
 		// With VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT set, command buffers allocated from this pool can be reset
  		// individually. Before a command buffer is reused, it must be reset.
 		if(vkResetCommandBuffer(m_transferCommandBuffer,0) != VK_SUCCESS)
@@ -78,7 +83,7 @@ namespace RHI::Vulkan {
 		//record command transition data of srcBuffer to dstBuffer
 		vkBeginCommandBuffer(m_transferCommandBuffer, &beginInfo);
 		const auto bufferCopy = VkBufferCopy(0, 0, bufferSize);
-		vkCmdCopyBuffer(m_transferCommandBuffer, srcBuffer, dstBuffer, 1,&bufferCopy);
+		vkCmdCopyBuffer(m_transferCommandBuffer, resourcesPool->getBuffer(srcBuffer), resourcesPool->getBuffer(dstBuffer), 1,&bufferCopy);
 		vkEndCommandBuffer(m_transferCommandBuffer);
 
 		//Configure submit info
@@ -96,6 +101,47 @@ namespace RHI::Vulkan {
 			WJ_LOG_FATAL("Failed to upload resources");
 		}
 		vkQueueWaitIdle(m_transferQueue);
+	}
+
+	void VulkanRHIUpload::updateBuffer(BufferHandle handle, const void* data, VkDeviceSize size)
+	{
+		if (!resourcesPool->isBufferValid(handle))
+		{
+			WJ_LOG_FATAL("updateBuffer: invalid buffer handle");
+		}
+		if (!resourcesPool->isBufferHostVisible(handle))
+		{
+			WJ_LOG_FATAL("updateBuffer: buffer is not host visible");
+		}
+		if (data == nullptr)
+		{
+			WJ_LOG_FATAL("updateBuffer: null data");
+		}
+		if (size != resourcesPool->getBufferSize(handle))
+		{
+			WJ_LOG_FATAL("updateBuffer: size mismatch, buffer = {}, data = {}", resourcesPool->getBufferSize(handle), size);
+		}
+		memcpy(resourcesPool->getMapped(handle), data, size);
+	}
+
+	void VulkanRHIUpload::uploadTexture(TextureHandle handle, const void* data, std::uint64_t size,
+		std::uint32_t, std::uint32_t)
+	{
+		BufferResource staging{};
+		staging.size = size;
+		staging.usage = BufferUsage::TransferSrc;
+		staging.property = MemoryProperty::HostVisible;
+		staging.debugName = "textureStaging";
+		BufferHandle stagingHandle = resourcesPool->createBuffer(staging);
+		if (!stagingHandle.isValid())
+		{
+			WJ_LOG_ERROR("Failed to create texture staging buffer");
+			return;
+		}
+		updateBuffer(stagingHandle, data, size);
+		copyBufferToImage(stagingHandle, handle, resourcesPool->getTextureResource(handle));
+		// 上传已在 transfer 队列上等待完成，staging 可以立即退役
+		resourcesPool->destroyBuffer(stagingHandle, 0);
 	}
 
 	bool VulkanRHIUpload::copyBufferToImage(BufferHandle buffer, TextureHandle textureHandle, const TextureResource& texture)

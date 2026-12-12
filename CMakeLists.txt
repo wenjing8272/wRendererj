@@ -31,7 +31,7 @@ find_package(Vulkan REQUIRED)
 
 add_subdirectory(external)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/core)
-
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/platform)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/scene)
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/rhi)
@@ -43,16 +43,16 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/render)
 # 创建自己的目标
 add_executable(${PROJECT_NAME}
     main.cpp
-    wj/platform/WindowManager.cpp
-    wj/platform/Input.cpp
 )
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/wj
 )
 target_link_libraries(${PROJECT_NAME} PRIVATE
+    Core
+    Platform
     RHI
+    Render
     Scene
-    glfw
 )
 
 if (MSVC)

@@ -155,7 +155,7 @@ namespace RHI::Vulkan {
 
 		if (initialData && bufferRes.property == MemoryProperty::HostVisible)
 		{
-			m_impl->resourcesPool->copyBuffer(handle, initialData, bufferRes.size);
+			m_impl->upload->updateBuffer(handle, initialData, bufferRes.size);
 		}
 		return handle;
 	}
@@ -207,40 +207,19 @@ namespace RHI::Vulkan {
 	{
 		if (m_impl->resourcesPool->isBufferHostVisible(handle))
 		{
-			m_impl->resourcesPool->copyBuffer(handle, data, size);
+			m_impl->upload->updateBuffer(handle, data, size);
 		}
 	}
 
 	void VulkanRHIDevice::uploadBuffer(BufferHandle srcBuffer, BufferHandle dstBuffer, std::uint64_t size)
 	{
-		if (!m_impl->resourcesPool->isBufferValid(srcBuffer) ||
-			!m_impl->resourcesPool->isBufferValid(dstBuffer))
-		{
-			WJ_LOG_FATAL("src or dst buffer no valid");
-		}
-		m_impl->upload->uploadBuffer(
-			m_impl->resourcesPool->getBuffer(srcBuffer),
-			m_impl->resourcesPool->getBuffer(dstBuffer),
-			size);
+		m_impl->upload->uploadBuffer(srcBuffer, dstBuffer, size);
 	}
 
 	void VulkanRHIDevice::uploadTexture(TextureHandle handle, const void* data, std::uint64_t size,
 		std::uint32_t mip, std::uint32_t layer)
 	{
-		BufferResource staging{};
-		staging.size = size;
-		staging.usage = BufferUsage::TransferSrc;
-		staging.property = MemoryProperty::HostVisible;
-		staging.debugName = "textureStaging";
-		BufferHandle stagingHandle = m_impl->resourcesPool->createBuffer(staging);
-		if (!stagingHandle.isValid())
-		{
-			WJ_LOG_ERROR("Failed to create texture staging buffer");
-			return;
-		}
-		m_impl->resourcesPool->copyBuffer(stagingHandle, data, size);
-		m_impl->upload->copyBufferToImage(stagingHandle, handle, m_impl->resourcesPool->getTextureResource(handle));
-		m_impl->resourcesPool->destroyBuffer(stagingHandle, m_impl->frameSync->currentTimelineValue());
+		m_impl->upload->uploadTexture(handle, data, size, mip, layer);
 	}
 
 	void* VulkanRHIDevice::map(BufferHandle handle)
@@ -257,10 +236,10 @@ namespace RHI::Vulkan {
 		return m_impl->resourcesPool->writeFrameDescriptorSet(uniformBuffers);
 	}
 
-	bool VulkanRHIDevice::writebindlessDescriptorSet(const std::vector<TextureHandle>& textures,
+	bool VulkanRHIDevice::writeBindlessDescriptorSet(const std::vector<TextureHandle>& textures,
 		SamplerHandle sampler, BufferHandle materialBuffer)
 	{
-		return m_impl->resourcesPool->writebindlessDescriptorSet(textures, sampler, materialBuffer);
+		return m_impl->resourcesPool->writeBindlessDescriptorSet(textures, sampler, materialBuffer);
 	}
 
 	std::optional<RHIFrame> VulkanRHIDevice::beginFrame()
@@ -304,6 +283,8 @@ namespace RHI::Vulkan {
 	}
 	void VulkanRHIDevice::resize(std::uint32_t width, std::uint32_t height)
 	{
+		WJ_LOG_INFO("recreate swapchain");
+
 		vkQueueWaitIdle(m_impl->device->graphics().handle);
 		for (const TextureHandle& handle : m_impl->backTextureHandle)
 		{

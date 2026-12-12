@@ -46,7 +46,7 @@ namespace RHI::Vulkan {
 			vkDestroyPipelineLayout(m_device, m_pipelineLayout, nullptr);
 		}
 	}
-	const std::vector<std::uint32_t> VulkanRHIPipelineCache::readShader(const std::filesystem::path& shaderFile)
+	std::vector<std::uint32_t> VulkanRHIPipelineCache::readShader(const std::filesystem::path& shaderFile)
 	{
 		std::ifstream file(shaderFile, std::ios::ate | std::ios::binary);
 		if (!file.is_open())
@@ -69,11 +69,6 @@ namespace RHI::Vulkan {
 	}
 	PipelineHandle VulkanRHIPipelineCache::createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline)
 	{
-		//std::cout << "current directory: " << std::filesystem::current_path() << '\n';
-
-		//read shader code
-
-
 		std::filesystem::path shaderPath = SHADER_DIR / graphicsPipeline.shaderFile;
 		WJ_LOG_DEBUG("shader dir: {}", shaderPath.string());
 		auto shaderData = readShader(shaderPath);
@@ -100,47 +95,8 @@ namespace RHI::Vulkan {
 
 		std::vector<VkPipelineShaderStageCreateInfo> shaderStages{vertexShaderInfo, fragmentShaderInfo};
 
-		////read shader reflect info
-		//std::filesystem::path shaderReflectPath = graphicsPipeline.shaderFile;
-		//shaderReflectPath += ".reflect.json";
-		//std::ifstream file(shaderReflectPath);
-		////std::cout << "shader path: " << shaderPath << '\n';
-		//assert(file.is_open());
-
-		//json root = json::parse(file);
-		//const json& entryPoints = root.at("entryPoints");
-
-		//if (entryPoints.empty())std::cout << "shader reflect json is empty" << '\n';
-
 		std::uint32_t index = acquireIndex(m_pipelines);
 		auto& pipeline = m_pipelines[index];
-
-		//for (const json& i : entryPoints)
-		//{
-		//	VkPipelineShaderStageCreateInfo info{ VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO };
-		//	std::string name = i.at("name").get<std::string>();
-		//	std::cout << "name: " << name << '\n';
-		//	std::string stage = i.at("stage").get<std::string>();
-
-		//	pipeline.shaderName.emplace_back(stage,name);
-
-		//	info.module = shaderModule;
-		//	info.pName = pipeline.shaderName.back().second.c_str();
-
-		//	if (stage == "vertex")
-		//	{
-		//		info.stage = VK_SHADER_STAGE_VERTEX_BIT;
-		//	}
-		//	else if (stage == "fragment")
-		//	{
-		//		info.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-		//	}
-		//	else
-		//	{
-		//		throw std::runtime_error("shader stage no support");
-		//	}
-		//	shaderStages.push_back(info);
-		//}
 
 		std::vector<VkVertexInputAttributeDescription> attributeDescriptions;
 		for (const auto& i : graphicsPipeline.vertexAttribute)
@@ -293,7 +249,6 @@ namespace RHI::Vulkan {
 	}
 	bool VulkanRHIPipelineCache::pipelineIsValid(PipelineHandle pipelineHandle)
 	{
-		if (pipelineHandle.index >= m_pipelines.size())return false;
-		return m_pipelines[pipelineHandle.index].alive && m_pipelines[pipelineHandle.index].generation == pipelineHandle.generation;
+		return handleIsValid(m_pipelines, pipelineHandle);
 	}
 }
