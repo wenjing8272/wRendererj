@@ -1,6 +1,6 @@
-#include"PipelineCache.h"
-#include"Common.hpp"
-#include"DeferredDeleter.h"
+#include"VulkanRHIPipelineCache.h"
+#include"VulkanRHICommon.hpp"
+#include"VulkanRHIDeferredDeleter.h"
 
 #include<Logger.h>
 
@@ -9,13 +9,13 @@
 
 namespace RHI::Vulkan {
 
-	PipelineCache::PipelineCache(VkDevice device, const std::vector<VkDescriptorSetLayout>& setLayouts,
-		const VkPushConstantRange& pushRange, DeferredDeleter& deferredDeleter):
+	VulkanRHIPipelineCache::VulkanRHIPipelineCache(VkDevice device, const std::vector<VkDescriptorSetLayout>& setLayouts,
+		const VkPushConstantRange& pushRange, VulkanRHIDeferredDeleter& deferredDeleter):
 		m_device(device), m_deferredDeleter(&deferredDeleter)
 	{
 		createPipelineLayout(setLayouts,pushRange);
 	}
-	void PipelineCache::createPipelineLayout(const std::vector<VkDescriptorSetLayout>& setLayouts, const VkPushConstantRange& pushRange)
+	void VulkanRHIPipelineCache::createPipelineLayout(const std::vector<VkDescriptorSetLayout>& setLayouts, const VkPushConstantRange& pushRange)
 	{
 
 		VkPipelineLayoutCreateInfo pipelineLayoutInfo{ VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
@@ -30,7 +30,7 @@ namespace RHI::Vulkan {
 		}
 		DebugName::set(m_pipelineLayout, "pipeline layout");
 	}
-	PipelineCache::~PipelineCache()
+	VulkanRHIPipelineCache::~VulkanRHIPipelineCache()
 	{
 		WJ_LOG_DEBUG("destroy pipeline cache");
 		for (auto& pipeline : m_pipelines)
@@ -46,7 +46,7 @@ namespace RHI::Vulkan {
 			vkDestroyPipelineLayout(m_device, m_pipelineLayout, nullptr);
 		}
 	}
-	const std::vector<std::uint32_t> PipelineCache::readShader(const std::filesystem::path& shaderFile)
+	const std::vector<std::uint32_t> VulkanRHIPipelineCache::readShader(const std::filesystem::path& shaderFile)
 	{
 		std::ifstream file(shaderFile, std::ios::ate | std::ios::binary);
 		if (!file.is_open())
@@ -67,17 +67,17 @@ namespace RHI::Vulkan {
 
 		return code;
 	}
-	PipelineHandle PipelineCache::createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline)
+	PipelineHandle VulkanRHIPipelineCache::createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline)
 	{
 		//std::cout << "current directory: " << std::filesystem::current_path() << '\n';
 
 		//read shader code
-		
+
 
 		std::filesystem::path shaderPath = SHADER_DIR / graphicsPipeline.shaderFile;
 		WJ_LOG_DEBUG("shader dir: {}", shaderPath.string());
 		auto shaderData = readShader(shaderPath);
-		
+
 		VkShaderModuleCreateInfo shaderCreateInfo = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
 		shaderCreateInfo.codeSize = shaderData.size() * sizeof(std::uint32_t);
 		shaderCreateInfo.pCode = shaderData.data();
@@ -274,7 +274,7 @@ namespace RHI::Vulkan {
 		vkDestroyShaderModule(m_device, shaderModule, nullptr);
 		return {index,pipeline.generation};
 	}
-	void PipelineCache::destroyPipeline(PipelineHandle pipelineHandle, std::uint64_t retireValue)
+	void VulkanRHIPipelineCache::destroyPipeline(PipelineHandle pipelineHandle, std::uint64_t retireValue)
 	{
 		if (!pipelineIsValid(pipelineHandle))return;
 		auto& pipeline = m_pipelines[pipelineHandle.index];
@@ -287,11 +287,11 @@ namespace RHI::Vulkan {
 		});
 	}
 
-	VkPipeline PipelineCache::getPipeline(PipelineHandle pipelineHandle)
+	VkPipeline VulkanRHIPipelineCache::getPipeline(PipelineHandle pipelineHandle)
 	{
 		return m_pipelines[pipelineHandle.index].pipeline;
 	}
-	bool PipelineCache::pipelineIsValid(PipelineHandle pipelineHandle)
+	bool VulkanRHIPipelineCache::pipelineIsValid(PipelineHandle pipelineHandle)
 	{
 		if (pipelineHandle.index >= m_pipelines.size())return false;
 		return m_pipelines[pipelineHandle.index].alive && m_pipelines[pipelineHandle.index].generation == pipelineHandle.generation;

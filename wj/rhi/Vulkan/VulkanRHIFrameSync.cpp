@@ -1,6 +1,6 @@
-#include"FrameSync.h"
-#include"Swapchain.h"
-#include"Common.hpp"
+#include"VulkanRHIFrameSync.h"
+#include"VulkanRHISwapchain.h"
+#include"VulkanRHICommon.hpp"
 
 #include<Logger.h>
 
@@ -8,9 +8,9 @@
 
 namespace RHI::Vulkan {
 
-	FrameSync::FrameSync(VkDevice device,VkQueue graphicsQueue):m_device(device),m_graphicsQueue(graphicsQueue)
+	VulkanRHIFrameSync::VulkanRHIFrameSync(VkDevice device,VkQueue graphicsQueue):m_device(device),m_graphicsQueue(graphicsQueue)
 	{
-		//See Device::Device
+		//See VulkanRHIDeviceContext::VulkanRHIDeviceContext
 		try
 		{
 			VkSemaphoreCreateInfo semaphoreInfo{};
@@ -46,13 +46,13 @@ namespace RHI::Vulkan {
 		}
 	}
 
-	FrameSync::~FrameSync()
+	VulkanRHIFrameSync::~VulkanRHIFrameSync()
 	{
 		destroy();
 	}
 
 	//Remember to null-check to avoid a double free.
-	void FrameSync::destroy()
+	void VulkanRHIFrameSync::destroy()
 	{
 		if(!m_imageAvailableSemaphores.empty())
 		{
@@ -64,7 +64,7 @@ namespace RHI::Vulkan {
 		if (m_graphicsSemaphore != VK_NULL_HANDLE)vkDestroySemaphore(m_device, m_graphicsSemaphore, nullptr);
 	}
 
-	std::optional<Frame> FrameSync::frameBegin(Swapchain& swapchain)
+	std::optional<VulkanRHIFrame> VulkanRHIFrameSync::frameBegin(VulkanRHISwapchain& swapchain)
 	{
 		auto& slot = m_imageAvailableSemaphores[m_frameIndex];
 		// If this frame slot has been used before, wait on its in-flight
@@ -81,12 +81,12 @@ namespace RHI::Vulkan {
 		// If the result is not VK_SUCCESS, the swapchain must be recreated:
 		// return std::nullopt immediately.
 		std::uint32_t imageIndex{ 0 };
-		if (swapchain.acquire(slot.acquired, imageIndex) != Swapchain::AcquireResult::Success)
+		if (swapchain.acquire(slot.acquired, imageIndex) != VulkanRHISwapchain::AcquireResult::Success)
 		{
 			return std::nullopt;
 		}
-		
-		return Frame{
+
+		return VulkanRHIFrame{
 			.frameIndex = m_frameIndex,
 			.imageIndex = imageIndex,
 			.signalValue = ++m_timeValue,
@@ -94,7 +94,7 @@ namespace RHI::Vulkan {
 			.renderFinished = swapchain.renderFinished(imageIndex)
 		};
 	}
-	bool FrameSync::frameEnd(const Frame& frame, Swapchain& swapchain)
+	bool VulkanRHIFrameSync::frameEnd(const VulkanRHIFrame& frame, VulkanRHISwapchain& swapchain)
 	{
 		// Waiting on the image-available semaphore ensures the presentation engine has finished using the image.
 		VkSemaphoreSubmitInfo waitInfo{};
@@ -140,12 +140,12 @@ namespace RHI::Vulkan {
 		//Set retire value after submit success
 		m_imageAvailableSemaphores[m_frameIndex].retire = m_timeValue;
 		const bool presented = swapchain.present(frame.imageIndex,m_graphicsQueue);
-		
+
 		m_frameIndex = (m_frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
 
 		return presented;
 	}
-	const bool FrameSync::waitTimeline(std::uint64_t value)const
+	const bool VulkanRHIFrameSync::waitTimeline(std::uint64_t value)const
 	{
 		std::uint64_t v = value;
 		VkSemaphoreWaitInfo waitInfo{};

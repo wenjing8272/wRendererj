@@ -4,9 +4,9 @@
 #define VK_USE_PLATFORM_WIN32_KHR
 #include <Windows.h>
 
-// 
-#include "Device.h"
-#include "Common.hpp"
+//
+#include "VulkanRHIDeviceContext.h"
+#include "VulkanRHICommon.hpp"
 
 #include <Logger.h>
 
@@ -17,7 +17,7 @@ namespace RHI::Vulkan {
 
 	// Use the vk-bootstrap library to cut out the tedious initialization boilerpate
 	// Use the VMA (Vulkan Memory Allocator) library to manage memory resources.
-	Device::Device(const InitResource& initRes, const std::vector<std::string>& instanceExtensions) {
+	VulkanRHIDeviceContext::VulkanRHIDeviceContext(const InitResource& initRes, const std::vector<std::string>& instanceExtensions) {
 		// Guarantee the object is either fully constructed or not constructed at all,
   		// so a mid-construction exception can't leave it half-built. C++ only calls
   		// the destructor when the exception happens after construction has completed.
@@ -58,9 +58,9 @@ namespace RHI::Vulkan {
 			if (surfaceResult != VK_SUCCESS) {
 				WJ_LOG_FATAL("Failed to create Win32 surface, VkResult = {}", std::to_string(surfaceResult));
 			}
-			
+
 			// Select the physical device (GPU).
-			
+
 			// Enable the required extensions: only timeline semaphores (Vulkan 1.2)
 			// plus dynamic rendering and synchronization2 (Vulkan 1.3).
 			VkPhysicalDeviceVulkan12Features vulkan12{};
@@ -121,11 +121,11 @@ namespace RHI::Vulkan {
 	// The destructor only runs after construction succeeds. If an exception is
     // thrown mid-construction, members already created won't be destroyed
     // automatically,every handle needs a null check.
-	Device::~Device() {
+	VulkanRHIDeviceContext::~VulkanRHIDeviceContext() {
 		destroy();
 	}
 
-	void Device::destroy()
+	void VulkanRHIDeviceContext::destroy()
 	{
 		WJ_LOG_DEBUG("destroy device");
 		destroyQueue(m_graphics);
@@ -150,7 +150,7 @@ namespace RHI::Vulkan {
 	}
 
 	//
-	Device::Queue Device::createQueue(vkb::QueueType type, VkCommandPoolCreateFlags poolFlags) {
+	VulkanRHIDeviceContext::Queue VulkanRHIDeviceContext::createQueue(vkb::QueueType type, VkCommandPoolCreateFlags poolFlags) {
 		auto queueResult = m_device.get_queue(type);
 		if (!queueResult) {
 			WJ_LOG_FATAL("Failed to get queue");
@@ -175,7 +175,7 @@ namespace RHI::Vulkan {
 	}
 
 	// Destroy the command pool and null out the handle.
-	void Device::destroyQueue(Queue& queue) {
+	void VulkanRHIDeviceContext::destroyQueue(Queue& queue) {
 		if (queue.pool != VK_NULL_HANDLE) {
 			vkDestroyCommandPool(m_device, queue.pool, nullptr);
 			queue.pool = VK_NULL_HANDLE;

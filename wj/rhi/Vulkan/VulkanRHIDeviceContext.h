@@ -1,6 +1,5 @@
 #pragma once
 #include "RHITypes.h"
-#include "RenderConfig.h"
 
 #include <VkBootstrap.h>
 #include <vulkan/vulkan.h>
@@ -14,9 +13,9 @@ namespace RHI::Vulkan {
 	// The Device object creates and owns the instance, surface, physicalDevice,
     // device, allocator, and queue info.
  	// The object has the longest lifetime — it must outlive all resource objects.
-	class Device {
+	class VulkanRHIDeviceContext {
 	public:
-		
+
 		struct Queue {
 			//vulkan queue handle
 			VkQueue handle{ VK_NULL_HANDLE };
@@ -26,13 +25,13 @@ namespace RHI::Vulkan {
 			VkCommandPool pool{ VK_NULL_HANDLE };
 		};
 
-		Device(const InitResource& initRes, const std::vector<std::string>& instanceExtensions);
-		~Device();
+		VulkanRHIDeviceContext(const InitResource& initRes, const std::vector<std::string>& instanceExtensions);
+		~VulkanRHIDeviceContext();
 
-		Device(const Device&) = delete;
-		Device& operator=(const Device&) = delete;
-		Device(Device&&) = delete;
-		Device& operator=(Device&&) = delete;
+		VulkanRHIDeviceContext(const VulkanRHIDeviceContext&) = delete;
+		VulkanRHIDeviceContext& operator=(const VulkanRHIDeviceContext&) = delete;
+		VulkanRHIDeviceContext(VulkanRHIDeviceContext&&) = delete;
+		VulkanRHIDeviceContext& operator=(VulkanRHIDeviceContext&&) = delete;
 
 		VkInstance instance() const { return m_instance.instance; }
 		VkSurfaceKHR surface() const { return m_surface; }
@@ -52,7 +51,7 @@ namespace RHI::Vulkan {
 		void destroy();
 
 		vkb::Instance m_instance;
-		
+
 		VkSurfaceKHR m_surface{ VK_NULL_HANDLE };
 		vkb::PhysicalDevice m_physicalDevice;
 		vkb::Device m_device;

@@ -7,9 +7,9 @@
 #include<vector>
 
 namespace RHI::Vulkan {
-	class DeferredDeleter;
+	class VulkanRHIDeferredDeleter;
 
-	struct BufferRecord
+	struct VulkanRHIBufferRecord
 	{
 		VkBuffer buffer{ VK_NULL_HANDLE };
 		VmaAllocation allocation{ VK_NULL_HANDLE };
@@ -22,43 +22,47 @@ namespace RHI::Vulkan {
 		std::uint32_t generation{ UINT32_MAX };
 	};
 
-	struct SamplerRecord
+	struct VulkanRHISamplerRecord
 	{
 		VkSampler sampler{ VK_NULL_HANDLE };
 		bool alive{ false };
 		std::uint32_t generation{ UINT32_MAX };
 	};
 
-	struct ImageRecord
+	struct VulkanRHIImageRecord
 	{
 		VkImage image{ VK_NULL_HANDLE };
 		VmaAllocation allocation{ VK_NULL_HANDLE };
 		VkImageView imageView{ VK_NULL_HANDLE };
+		Extent2D extent{};
+		AspectFlags aspect{ AspectFlags::Color };
+		std::uint32_t numMip{ 1 };
+		std::uint32_t numLayer{ 1 };
 		bool alive{ false };
 		std::uint32_t generation{ UINT32_MAX };
 		// false 表示图像由外部持有（如交换链图像），池只记录句柄，不负责销毁
 		bool ownsImage{ true };
 	};
 
-	class ResourcesPool
+	class VulkanRHIResourcesPool
 	{
 	public:
-		ResourcesPool(VkDevice device,
+		VulkanRHIResourcesPool(VkDevice device,
 			VkCommandPool commandPool,
 			VkQueue graphicsQueue,
 			VmaAllocator allocator,
-			DeferredDeleter& deferredDeleter,
+			VulkanRHIDeferredDeleter& deferredDeleter,
 			std::uint32_t graphicsFamily,
 			std::uint32_t transferFamily);
-		~ResourcesPool();
+		~VulkanRHIResourcesPool();
 
-		bool createBuffer(BufferResource& bufferRes);
-		
-		bool createSampler(SamplerResource& samplerRes);
+		BufferHandle createBuffer(const BufferResource& bufferRes);
 
-		bool createTexture(TextureResource& textureRes);
+		SamplerHandle createSampler(const SamplerResource& samplerRes);
+
+		TextureHandle createTexture(const TextureResource& textureRes);
 		VkImageView createImageView(VkImage image, VkFormat format, VkImageAspectFlags aspectFlags);
-		
+
 		bool isBufferValid(BufferHandle bufferHandle);
 		VkBuffer getBuffer(BufferHandle bufferHandle);
 		bool isBufferHostVisible(BufferHandle bufferHandle)
@@ -75,6 +79,8 @@ namespace RHI::Vulkan {
 
 		VkImage getTexture(TextureHandle textureHandle)const { return m_images[textureHandle.index].image; }
 		VkImageView getTextureView(TextureHandle textureHandle)const { return m_images[textureHandle.index].imageView; }
+		// 供上传路径使用：从记录里还原 extent/aspect/mip/layer
+		TextureResource getTextureResource(TextureHandle textureHandle)const;
 		// 仅对 HostVisible buffer 返回非空；指针在 Destroy 之前一直有效。
 		void* getMapped(BufferHandle bufferHandle);
 		// retireValue：GPU 时间线上该资源最后一次被使用的那一帧的 signal 值。
@@ -88,10 +94,8 @@ namespace RHI::Vulkan {
 		TextureHandle registerExternalTexture(VkImage image, VkImageView imageView);
 		void unregisterExternalTexture(TextureHandle textureHandle);
 
-		bool createUniformBuffer(std::vector<UniformBufferResource>& uniformBuffers);
-
-		bool writeFrameDescriptorSet(const std::vector<UniformBufferResource>& uniformBuffers);
-		bool writebindlessDescriptorSet(const std::vector<TextureResource>& textures, const SamplerResource& sampler, BufferHandle materialBuffer);
+		bool writeFrameDescriptorSet(const std::vector<BufferHandle>& uniformBuffers);
+		bool writebindlessDescriptorSet(const std::vector<TextureHandle>& textures, SamplerHandle sampler, BufferHandle materialBuffer);
 
 		void copyBuffer(BufferHandle copyBuffer, const void* data, VkDeviceSize dataSize);
 
@@ -107,7 +111,7 @@ namespace RHI::Vulkan {
 		VkCommandPool m_commandPool{ VK_NULL_HANDLE };
 		VkQueue m_graphicsQueue{ VK_NULL_HANDLE };
 		VmaAllocator m_allocator{ VK_NULL_HANDLE };
-		DeferredDeleter* m_deferredDeleter{ nullptr };
+		VulkanRHIDeferredDeleter* m_deferredDeleter{ nullptr };
 
 		// device-local 资源由 graphics 与 transfer 两个族共享；同族时退回 EXCLUSIVE
 		std::uint32_t m_families[2]{ 0, 0 };
@@ -119,10 +123,10 @@ namespace RHI::Vulkan {
 		VkDescriptorPool descriptorPool{ VK_NULL_HANDLE };
 		std::vector<VkDescriptorSet> frameDescriptorSet{ VK_NULL_HANDLE };
 		VkDescriptorSet bindlessDescriptorSet{ VK_NULL_HANDLE };
-		
 
-		std::vector<BufferRecord> m_buffers;
-		std::vector<SamplerRecord> m_samplers;
-		std::vector<ImageRecord> m_images;
+
+		std::vector<VulkanRHIBufferRecord> m_buffers;
+		std::vector<VulkanRHISamplerRecord> m_samplers;
+		std::vector<VulkanRHIImageRecord> m_images;
 	};
 }

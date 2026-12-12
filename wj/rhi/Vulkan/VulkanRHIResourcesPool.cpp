@@ -1,6 +1,6 @@
-#include"ResourcesPool.h"
-#include"Common.hpp"
-#include"DeferredDeleter.h"
+#include"VulkanRHIResourcesPool.h"
+#include"VulkanRHICommon.hpp"
+#include"VulkanRHIDeferredDeleter.h"
 #include<DescriptorLayout.h>
 
 #include<Logger.h>
@@ -11,12 +11,12 @@
 #include<array>
 
 namespace RHI::Vulkan {
-	//Device::Device
-	ResourcesPool::ResourcesPool(VkDevice device,
+	//VulkanRHIDeviceContext::VulkanRHIDeviceContext
+	VulkanRHIResourcesPool::VulkanRHIResourcesPool(VkDevice device,
 								 VkCommandPool commandPool,
 								 VkQueue graphicsQueue,
 								 VmaAllocator allocator,
-								 DeferredDeleter& deferredDeleter,
+								 VulkanRHIDeferredDeleter& deferredDeleter,
 								 std::uint32_t graphicsFamily,
 								 std::uint32_t transferFamily):
 	m_device(device),m_commandPool(commandPool),m_graphicsQueue(graphicsQueue),m_allocator(allocator),
@@ -24,7 +24,7 @@ namespace RHI::Vulkan {
 	m_families{ graphicsFamily, transferFamily },
 	m_concurrent(graphicsFamily != transferFamily)
 	{
-		try 
+		try
 		{
 			setLayouts.resize(2);
 			assert(setLayouts.size() == 2);
@@ -68,7 +68,7 @@ namespace RHI::Vulkan {
 			materialBindingInfo.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 
 			WJ_LOG_DEBUG("bindless size: {}", bindlessInfo.size());
-			
+
 			VkDescriptorSetLayoutCreateInfo bindlessSetInfo{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
 			bindlessSetInfo.bindingCount = static_cast<std::uint32_t>(bindlessInfo.size());
 			bindlessSetInfo.pBindings = bindlessInfo.data();
@@ -146,13 +146,13 @@ namespace RHI::Vulkan {
 			throw;
 		}
 	}
-	ResourcesPool::~ResourcesPool()
+	VulkanRHIResourcesPool::~VulkanRHIResourcesPool()
 	{
 		destroy();
 	}
 
-	void ResourcesPool::destroy()
-	{ 
+	void VulkanRHIResourcesPool::destroy()
+	{
 		WJ_LOG_DEBUG("destroy resources pool");
 		for (auto& buffer : m_buffers)
 		{
@@ -194,12 +194,12 @@ namespace RHI::Vulkan {
 		}
 	}
 
-	VkDescriptorType ResourcesPool::JSONToVK(const std::string& type)
+	VkDescriptorType VulkanRHIResourcesPool::JSONToVK(const std::string& type)
 	{
 		return VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 	}
 
-	bool ResourcesPool::createBuffer(BufferResource& bufferRes)
+	BufferHandle VulkanRHIResourcesPool::createBuffer(const BufferResource& bufferRes)
 	{
 		const auto index = acquireIndex(m_buffers);
 		auto& bufferRecord = m_buffers[index];
@@ -241,62 +241,17 @@ namespace RHI::Vulkan {
 		if (result != VK_SUCCESS)
 		{
 			bufferRecord.alive = false;
-			return false;
+			return {};
 		}
 		bufferRecord.mapped = allocationInfo.pMappedData;
 		bufferRecord.size = bufferRes.size;
 
 		DebugName::set(bufferRecord.buffer, bufferRes.debugName);
 
-		bufferRes.handle = { index,bufferRecord.generation };
-		return true;
+		return { index,bufferRecord.generation };
 	}
 
-	bool ResourcesPool::createUniformBuffer(std::vector<RHI::UniformBufferResource>& uniformBuffers)
-	{
-		for (std::size_t i = 0;i < uniformBuffers.size();++i)
-		{
-			const auto index = acquireIndex(m_buffers);
-			auto& bufferRecord = m_buffers[index];
-
-			VkBufferCreateInfo bufferInfo{};
-			bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-			bufferInfo.size = uniformBuffers[i].size;
-			bufferInfo.usage = userToVK(uniformBuffers[i].usage);
-			bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
-
-			VmaAllocationCreateInfo allocationCreateInfo{};
-			if (userToVK(uniformBuffers[i].property) & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)
-			{
-				WJ_LOG_DEBUG("device local: {}", index);
-				allocationCreateInfo.usage = VMA_MEMORY_USAGE_AUTO;
-			}
-			else
-			{
-				WJ_LOG_DEBUG("host visible: {}", index);
-				allocationCreateInfo.usage = VMA_MEMORY_USAGE_AUTO;
-				allocationCreateInfo.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
-			}
-
-			VmaAllocationInfo allocationInfo{};
-			auto result = vmaCreateBuffer(m_allocator, &bufferInfo, &allocationCreateInfo, &bufferRecord.buffer, &bufferRecord.allocation, &allocationInfo);
-			if (result != VK_SUCCESS)
-			{
-				bufferRecord.alive = false;
-				return false;
-			}
-			bufferRecord.mapped = allocationInfo.pMappedData;
-			uniformBuffers[i].mapped = bufferRecord.mapped;
-			bufferRecord.size = uniformBuffers[i].size;
-
-			DebugName::set(bufferRecord.buffer, uniformBuffers[i].debugName);
-
-			uniformBuffers[i].handle = {index,bufferRecord.generation};
-		}
-		return true;
-	}
-
-	bool ResourcesPool::createSampler(SamplerResource& samplerRes)
+	SamplerHandle VulkanRHIResourcesPool::createSampler(const SamplerResource& samplerRes)
 	{
 		const auto index = acquireIndex(m_samplers);
 		auto& samplerRecord = m_samplers[index];
@@ -318,19 +273,22 @@ namespace RHI::Vulkan {
 		samplerInfo.maxLod = samplerRes.maxLod;
 		if (vkCreateSampler(m_device, &samplerInfo, nullptr, &samplerRecord.sampler) != VK_SUCCESS)
 		{
-			return false;
+			return {};
 		}
 		DebugName::set(samplerRecord.sampler, samplerRes.debugName);
 		samplerRecord.alive = true;
-		samplerRes.handle = { index,samplerRecord.generation };
-		return true;
+		return { index,samplerRecord.generation };
 	}
 
-	bool ResourcesPool::createTexture(TextureResource& textureRes)
+	TextureHandle VulkanRHIResourcesPool::createTexture(const TextureResource& textureRes)
 	{
 		std::uint32_t imageIndex = acquireIndex(m_images);
 		auto& imageRecord = m_images[imageIndex];
 		imageRecord.ownsImage = true;
+		imageRecord.extent = textureRes.extent;
+		imageRecord.aspect = textureRes.aspect;
+		imageRecord.numMip = textureRes.numMip;
+		imageRecord.numLayer = textureRes.numLayer;
 
 		VkImageCreateInfo imageInfo{ VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };
 		imageInfo.extent = { .width = textureRes.extent.width,.height = textureRes.extent.height,.depth = textureRes.depth };
@@ -371,7 +329,7 @@ namespace RHI::Vulkan {
 		if (result != VK_SUCCESS)
 		{
 			imageRecord.alive = false;
-			return false;
+			return {};
 		}
 		DebugName::set(imageRecord.image, textureRes.debugName);
 
@@ -380,7 +338,7 @@ namespace RHI::Vulkan {
 		viewInfo.viewType = userToVK(textureRes.viewType);
 		viewInfo.format = userToVK(textureRes.format);
 		viewInfo.subresourceRange = { .aspectMask = userToVK(textureRes.aspect), .baseMipLevel = 0, .levelCount = textureRes.numMip, .baseArrayLayer = 0, .layerCount = textureRes.numLayer };
-		
+
 		if(vkCreateImageView(m_device, &viewInfo, nullptr, &imageRecord.imageView) != VK_SUCCESS)
 		{
 			imageRecord.alive = false;
@@ -388,17 +346,15 @@ namespace RHI::Vulkan {
 			{
 				vmaDestroyImage(m_allocator, imageRecord.image, imageRecord.allocation);
 			}
-			return false;
+			return {};
 		}
 		const std::string viewDebugName = textureRes.debugName + std::string("_view");
 		DebugName::set(imageRecord.imageView, viewDebugName.c_str());
 
-		textureRes.handle = { imageIndex,imageRecord.generation };
-
-		return true;
+		return { imageIndex,imageRecord.generation };
 	}
 
-	void ResourcesPool::copyBuffer(BufferHandle copyBuffer, const void* data, VkDeviceSize dataSize)
+	void VulkanRHIResourcesPool::copyBuffer(BufferHandle copyBuffer, const void* data, VkDeviceSize dataSize)
 	{
 		if (!isBufferValid(copyBuffer))
 		{
@@ -419,27 +375,39 @@ namespace RHI::Vulkan {
 		}
 		memcpy(buffer.mapped, data, dataSize);
 	}
-	bool ResourcesPool::isBufferValid(BufferHandle bufferHandle)
+	bool VulkanRHIResourcesPool::isBufferValid(BufferHandle bufferHandle)
 	{
 		if (bufferHandle.index >= m_buffers.size())return false;
 		return m_buffers[bufferHandle.index].alive && m_buffers[bufferHandle.index].generation == bufferHandle.generation;
 	}
-	VkBuffer ResourcesPool::getBuffer(BufferHandle bufferHandle)
+	VkBuffer VulkanRHIResourcesPool::getBuffer(BufferHandle bufferHandle)
 	{
 		return m_buffers[bufferHandle.index].buffer;
 	}
 
-	bool ResourcesPool::isSamplerValid(SamplerHandle samplerHandle)
+	bool VulkanRHIResourcesPool::isSamplerValid(SamplerHandle samplerHandle)
 	{
 		if (samplerHandle.index >= m_samplers.size())return false;
 		return m_samplers[samplerHandle.index].generation == samplerHandle.generation && m_samplers[samplerHandle.index].alive;
 	}
-	bool ResourcesPool::isTextureValid(TextureHandle textureHandle)
+	bool VulkanRHIResourcesPool::isTextureValid(TextureHandle textureHandle)
 	{
 		if (textureHandle.index >= m_images.size())return false;
 		return m_images[textureHandle.index].generation == textureHandle.generation && m_images[textureHandle.index].alive;
 	}
-	void ResourcesPool::destroyBuffer(BufferHandle bufferHandle, std::uint64_t retireValue)
+
+	TextureResource VulkanRHIResourcesPool::getTextureResource(TextureHandle textureHandle)const
+	{
+		TextureResource resource{};
+		if (textureHandle.index >= m_images.size())return resource;
+		const auto& image = m_images[textureHandle.index];
+		resource.extent = image.extent;
+		resource.aspect = image.aspect;
+		resource.numMip = image.numMip;
+		resource.numLayer = image.numLayer;
+		return resource;
+	}
+	void VulkanRHIResourcesPool::destroyBuffer(BufferHandle bufferHandle, std::uint64_t retireValue)
 	{
 		if (!isBufferValid(bufferHandle))return;
 		auto& buffer = m_buffers[bufferHandle.index];
@@ -457,7 +425,7 @@ namespace RHI::Vulkan {
 		});
 	}
 
-	void ResourcesPool::destroyTexture(TextureHandle textureHandle, std::uint64_t retireValue)
+	void VulkanRHIResourcesPool::destroyTexture(TextureHandle textureHandle, std::uint64_t retireValue)
 	{
 		if (!isTextureValid(textureHandle))return;
 		// 外部图像只注销句柄，销毁由持有者负责
@@ -485,20 +453,20 @@ namespace RHI::Vulkan {
 		);
 	}
 
-	bool ResourcesPool::writeFrameDescriptorSet(const std::vector<UniformBufferResource>& uniformBuffers)
+	bool VulkanRHIResourcesPool::writeFrameDescriptorSet(const std::vector<BufferHandle>& uniformBuffers)
 	{
 		assert(uniformBuffers.size() == MAX_FRAMES_IN_FLIGHT && "uniform size != MAX_FRAMES_IN_FLIGHT");
 
 		for (std::uint32_t i = 0;i < MAX_FRAMES_IN_FLIGHT;++i)
 		{
-			if (!isBufferValid(uniformBuffers[i].handle))
+			if (!isBufferValid(uniformBuffers[i]))
 			{
 				return false;
 			}
 			VkDescriptorBufferInfo bufferInfo{};
 			bufferInfo.offset = 0;
-			bufferInfo.buffer = m_buffers[uniformBuffers[i].handle.index].buffer;
-			bufferInfo.range = uniformBuffers[i].size;
+			bufferInfo.buffer = m_buffers[uniformBuffers[i].index].buffer;
+			bufferInfo.range = m_buffers[uniformBuffers[i].index].size;
 
 			VkWriteDescriptorSet descriptorWrite{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
 			descriptorWrite.descriptorCount = 1;
@@ -514,18 +482,18 @@ namespace RHI::Vulkan {
 		return true;
 	}
 
-	bool ResourcesPool::writebindlessDescriptorSet(const std::vector<TextureResource>& textures, const SamplerResource& sampler,BufferHandle materialBuffer)
+	bool VulkanRHIResourcesPool::writebindlessDescriptorSet(const std::vector<TextureHandle>& textures, SamplerHandle sampler,BufferHandle materialBuffer)
 	{
 		std::array<VkWriteDescriptorSet, bindlessNum> writeSets;
-		
+
 		std::uint32_t writeCount = 0;
 
-		if (!isSamplerValid(sampler.handle))
+		if (!isSamplerValid(sampler))
 		{
 			return false;
 		}
 		VkDescriptorImageInfo samplerInfo{
-			.sampler = m_samplers[sampler.handle.index].sampler,
+			.sampler = m_samplers[sampler.index].sampler,
 			.imageView = VK_NULL_HANDLE,
 			.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED
 		};
@@ -541,14 +509,14 @@ namespace RHI::Vulkan {
 		std::vector<VkDescriptorImageInfo> textureInfos;
 		for (const auto& texture : textures)
 		{
-			if (!isTextureValid(texture.handle))
+			if (!isTextureValid(texture))
 			{
 				return false;
 			}
 			textureInfos.emplace_back(
 				VkDescriptorImageInfo{
 					.sampler = VK_NULL_HANDLE,
-					.imageView = m_images[texture.handle.index].imageView,
+					.imageView = m_images[texture.index].imageView,
 					.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
 				}
 			);
@@ -585,13 +553,13 @@ namespace RHI::Vulkan {
 		return true;
 	}
 
-	void* ResourcesPool::getMapped(BufferHandle bufferHandle)
+	void* VulkanRHIResourcesPool::getMapped(BufferHandle bufferHandle)
 	{
 		if (!isBufferValid(bufferHandle))return nullptr;
 		return m_buffers[bufferHandle.index].mapped;
 	}
 
-	void ResourcesPool::destroySampler(SamplerHandle samplerHandle, std::uint64_t retireValue)
+	void VulkanRHIResourcesPool::destroySampler(SamplerHandle samplerHandle, std::uint64_t retireValue)
 	{
 		if (!isSamplerValid(samplerHandle))return;
 		auto& sampler = m_samplers[samplerHandle.index];
@@ -604,7 +572,7 @@ namespace RHI::Vulkan {
 		});
 	}
 
-	TextureHandle ResourcesPool::registerExternalTexture(VkImage image, VkImageView imageView)
+	TextureHandle VulkanRHIResourcesPool::registerExternalTexture(VkImage image, VkImageView imageView)
 	{
 		const auto index = acquireIndex(m_images);
 		auto& record = m_images[index];
@@ -615,7 +583,7 @@ namespace RHI::Vulkan {
 		return { index, record.generation };
 	}
 
-	void ResourcesPool::unregisterExternalTexture(TextureHandle textureHandle)
+	void VulkanRHIResourcesPool::unregisterExternalTexture(TextureHandle textureHandle)
 	{
 		if (!isTextureValid(textureHandle))return;
 		auto& record = m_images[textureHandle.index];

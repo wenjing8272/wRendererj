@@ -1,5 +1,5 @@
 #pragma once
-#include"RenderConfig.h"
+#include"VulkanRHIRenderConfig.h"
 #include<vulkan/vulkan.h>
 #include<DescriptorLayout.h>
 
@@ -8,18 +8,18 @@
 #include<optional>
 
 namespace RHI::Vulkan {
-	class Swapchain;
+	class VulkanRHISwapchain;
 
-	class FrameSync {
+	class VulkanRHIFrameSync {
 	public:
-		FrameSync(VkDevice device,VkQueue graphicsQueue);
-		~FrameSync();
-		FrameSync(const FrameSync& otherFrameSync) = delete;
-		FrameSync& operator=(const FrameSync& otherFrameSync) = delete;
-		FrameSync(FrameSync&& otherFrameSync) = delete;
-		FrameSync& operator=(FrameSync&& otherFrameSync) = delete;
-		std::optional<Frame> frameBegin(Swapchain& swapchain);
-		bool frameEnd(const Frame& frame, Swapchain& swapchain);
+		VulkanRHIFrameSync(VkDevice device,VkQueue graphicsQueue);
+		~VulkanRHIFrameSync();
+		VulkanRHIFrameSync(const VulkanRHIFrameSync& otherFrameSync) = delete;
+		VulkanRHIFrameSync& operator=(const VulkanRHIFrameSync& otherFrameSync) = delete;
+		VulkanRHIFrameSync(VulkanRHIFrameSync&& otherFrameSync) = delete;
+		VulkanRHIFrameSync& operator=(VulkanRHIFrameSync&& otherFrameSync) = delete;
+		std::optional<VulkanRHIFrame> frameBegin(VulkanRHISwapchain& swapchain);
+		bool frameEnd(const VulkanRHIFrame& frame, VulkanRHISwapchain& swapchain);
 
 		// 已提交到图形队列的最大 timeline 值：此刻之前提交的 work 都 ≤ 这个值
 		std::uint64_t currentTimelineValue() const { return m_timeValue; }

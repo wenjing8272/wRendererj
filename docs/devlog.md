@@ -1,6 +1,6 @@
 # 开发日志
 
-## 2026-12-10 工程结构重组
+## 2026-12-10 ~ 12-12 工程结构重组
 
 基础 RHI 封装、模型加载、bindless 贴图跑通之后，对目录和构建做了一轮整理
 
@@ -13,7 +13,9 @@ wRendererj/
 ├─ wj/
 │  ├─ core/                # Logger
 │  ├─ platform/            # 窗口、输入（GLFW 封装）
-│  ├─ rhi/                 # 平台无关接口 + Vulkan 后端
+│  ├─ rhi/
+│  │  ├─ include/          # 对外接口（PUBLIC 导出）
+│  │  └─ Vulkan/           # Vulkan 后端实现（PRIVATE，不导出）
 │  ├─ scene/               # Camera、SceneManager
 │  └─ shaders/             # Slang 源文件 + 编译规则
 ├─ Asset/                  # DamagedHelmet、Sponza（Git LFS）
@@ -24,6 +26,16 @@ wRendererj/
 
 `find_package(Vulkan)` 放在子目录里创建的是目录作用域导入 target，兄弟目录 `wj/rhi` 链接 `Vulkan::Vulkan` 会报 target not found，必须放顶层
 ![模型贴图加载](screenshots/basicModelLoad.png)
+
+**RHI 转纯虚接口**
+
+- 应用层只依赖 `RHIDevice` / `RHICommandList` 两个抽象接口，Vulkan 细节全部收进后端
+- `beginFrame()` 返回 `RHIFrame`（commandList / backBuffer / frameIndex / extent），`endFrame()` 无参；`nullopt` 表示交换链失效，`false` 表示 present 失败
+- 资源创建统一返回句柄：`createBuffer` / `createTexture` / `createSampler` / `createGraphicsPipeline`
+- `rhi/include` 公开给依赖方；Vulkan / vk-bootstrap / VMA / SPIRV-Reflect 链接全部 PRIVATE
+- 旧后端（RenderContext / CommandList / Device / Swapchain / FrameSync / ResourcesPool / Upload / PipelineCache / DeferredDeleter / Common，共 9 个 cpp）在新 `VulkanRHI*` 并行迁移完成后整体删除，`to*Resource` 转换函数也随之删掉
+- 整体接口和流程见 [RHI.md](RHI.md)
+![重构后的RHI目录](screenshots/newRHIStructure.png)
 
 ## 2026-12-08 ~ 12-10 Bindless 强制描述符布局
 

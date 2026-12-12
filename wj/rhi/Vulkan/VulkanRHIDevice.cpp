@@ -1,15 +1,14 @@
 #include "VulkanRHIDevice.h"
 #include"VulkanRHICommandList.h"
 
-#include "CommandList.h"
-#include "Common.hpp"
-#include "DeferredDeleter.h"
-#include "Device.h"
-#include "FrameSync.h"
-#include "PipelineCache.h"
-#include "ResourcesPool.h"
-#include "Swapchain.h"
-#include "Upload.h"
+#include "VulkanRHICommon.hpp"
+#include "VulkanRHIDeferredDeleter.h"
+#include "VulkanRHIDeviceContext.h"
+#include "VulkanRHIFrameSync.h"
+#include "VulkanRHIPipelineCache.h"
+#include "VulkanRHIResourcesPool.h"
+#include "VulkanRHISwapchain.h"
+#include "VulkanRHIUpload.h"
 
 #include"RHICommandList.h"
 
@@ -21,115 +20,46 @@
 #include <vector>
 
 namespace RHI::Vulkan {
-	namespace {
-		BufferResource toBufferResource(const BufferDesc& desc)
-		{
-			BufferResource resource{};
-			resource.size = desc.size;
-			resource.usage = desc.usage;
-			resource.property = desc.property;
-			resource.debugName = desc.debugName;
-			return resource;
-		}
-
-		TextureResource toTextureResource(const TextureDesc& desc)
-		{
-			TextureResource resource{};
-			resource.dimension = desc.dimension;
-			resource.tiling = desc.tiling;
-			resource.viewType = desc.viewType;
-			resource.usage = desc.usage;
-			resource.property = desc.property;
-			resource.format = desc.format;
-			resource.aspect = desc.aspect;
-			resource.sample = desc.sample;
-			resource.numMip = desc.mipLevels;
-			resource.numLayer = desc.arrayLayers;
-			resource.extent = desc.extent;
-			resource.depth = desc.depth;
-			resource.debugName = desc.debugName;
-			return resource;
-		}
-
-		SamplerResource toSamplerResource(const SamplerDesc& desc)
-		{
-			SamplerResource resource{};
-			resource.magFilter = desc.magFilter;
-			resource.minFilter = desc.minFilter;
-			resource.mipmapMode = desc.mipmapMode;
-			resource.addressU = desc.addressU;
-			resource.addressV = desc.addressV;
-			resource.addressW = desc.addressW;
-			resource.anisotropyEnable = desc.anisotropyEnable;
-			resource.maxAnisotropy = desc.maxAnisotropy;
-			resource.compareEnable = desc.compareEnable;
-			resource.compareOp = desc.compareOp;
-			resource.mipLodBias = desc.mipLodBias;
-			resource.minLod = desc.minLod;
-			resource.maxLod = desc.maxLod;
-			resource.borderColor = desc.borderColor;
-			resource.unnormalizedCoordinates = desc.unnormalizedCoordinates;
-			resource.debugName = desc.debugName;
-			return resource;
-		}
-
-		GraphicsPipeline toGraphicsPipeline(const GraphicsPipelineDesc& desc)
-		{
-			return GraphicsPipeline{
-				.vertexName = desc.vertexEntry,
-				.fragmentName = desc.fragmentEntry,
-				.shaderFile = desc.shaderFile,
-				.vertexBinding = desc.vertexBindings,
-				.vertexAttribute = desc.vertexAttributes,
-				.primitiveTopology = desc.primitiveTopology,
-				.rasterizer = desc.rasterizer,
-				.depthBiasEnable = desc.depthBiasEnable,
-				.sampleCount = desc.sampleCount,
-				.dynamicStates = desc.dynamicStates,
-				.colorAttachment = desc.colorAttachment,
-				.depthAttachment = desc.depthAttachment,
-				.debugName = desc.debugName
-			};
-		}
-	}
-
 	struct VulkanRHIDevice::Impl
 	{
 		explicit Impl() = default;
 		~Impl();
 
-		std::unique_ptr<Device>device = nullptr;
+		std::unique_ptr<VulkanRHIDeviceContext>device = nullptr;
 		// Window info lives in Swapchain. Anything that needs the window size reads it
 		// through this object, so each frame sees a single, consistent snapshot.
-		std::unique_ptr<Swapchain>swapchain = nullptr;
+		std::unique_ptr<VulkanRHISwapchain>swapchain = nullptr;
 
 		Format backTextureFormat;
 
 		// FrameSync owns the per-frame-in-flight synchronization objects (image-available
 		// semaphores and the graphics timeline); image acquire/present is delegated to
 		// Swapchain, which manages its own state internally.
-		std::unique_ptr<FrameSync>frameSync = nullptr;
+		std::unique_ptr<VulkanRHIFrameSync>frameSync = nullptr;
 
 		// DeferredDeleter must be created before ResourcesPool: the pool does not destroy
 		// Vulkan objects directly, but defers the actual destruction to it, preventing
 		// resources from being freed while the GPU may still be reading them.
-		std::unique_ptr<DeferredDeleter>deferredDeleter = nullptr;
+		std::unique_ptr<VulkanRHIDeferredDeleter>deferredDeleter = nullptr;
 
 		// ResourcesPool creates resources, returns handles, and resolves
 		// generation-checked handles to VkBuffer/VmaAllocation, while pushing the actual
 		// destruction off to the deferred deleter.
-		std::unique_ptr<ResourcesPool>resourcesPool = nullptr;
+		std::unique_ptr<VulkanRHIResourcesPool>resourcesPool = nullptr;
 
 		// Upload records its copies on the transfer queue, whose pool was created
 		// with the TRANSIENT flag since it only holds short-lived one-shot submits.
-		std::unique_ptr<Upload>upload = nullptr;
+		std::unique_ptr<VulkanRHIUpload>upload = nullptr;
 
 		//storage pipeline and manage shader
-		std::unique_ptr<PipelineCache> pipelineCache = nullptr;
+		std::unique_ptr<VulkanRHIPipelineCache> pipelineCache = nullptr;
 
-		std::vector<std::unique_ptr<RHICommandList>> commandLists;
+		std::vector<std::unique_ptr<VulkanRHICommandList>> commandLists;
 
 		std::vector<TextureHandle> backTextureHandle;
+
+		// beginFrame 到 endFrame 之间的帧数据，endFrame 用它提交。
+		std::optional<VulkanRHIFrame> currentFrame;
 	};
 
 	VulkanRHIDevice::Impl::~Impl()
@@ -166,16 +96,16 @@ namespace RHI::Vulkan {
 
 	VulkanRHIDevice::VulkanRHIDevice(const InitResource& initRes) :m_impl(std::make_unique<Impl>())
 	{
-		m_impl->device = std::make_unique<Device>(initRes, initRes.instanceExtensions);
+		m_impl->device = std::make_unique<VulkanRHIDeviceContext>(initRes, initRes.instanceExtensions);
 		assert(m_impl->device != nullptr);
-		m_impl->swapchain = std::make_unique<Swapchain>(*m_impl->device);
+		m_impl->swapchain = std::make_unique<VulkanRHISwapchain>(*m_impl->device);
 		assert(m_impl->swapchain != nullptr);
 		m_impl->backTextureFormat = vkToUserFormat(m_impl->swapchain->format());
-		m_impl->frameSync = std::make_unique<FrameSync>(m_impl->device->get(), m_impl->device->graphics().handle);
+		m_impl->frameSync = std::make_unique<VulkanRHIFrameSync>(m_impl->device->get(), m_impl->device->graphics().handle);
 		assert(m_impl->frameSync != nullptr);
-		m_impl->deferredDeleter = std::make_unique<DeferredDeleter>();
+		m_impl->deferredDeleter = std::make_unique<VulkanRHIDeferredDeleter>();
 		assert(m_impl->deferredDeleter != nullptr);
-		m_impl->resourcesPool = std::make_unique <ResourcesPool>(
+		m_impl->resourcesPool = std::make_unique <VulkanRHIResourcesPool>(
 			m_impl->device->get(),
 			m_impl->device->graphics().pool,
 			m_impl->device->graphics().handle,
@@ -185,9 +115,9 @@ namespace RHI::Vulkan {
 			m_impl->device->transfer().family
 		);
 		assert(m_impl->resourcesPool != nullptr);
-		m_impl->upload = std::make_unique<Upload>(m_impl->device->get(), m_impl->device->transfer().pool, m_impl->device->transfer().handle, *m_impl->resourcesPool);
+		m_impl->upload = std::make_unique<VulkanRHIUpload>(m_impl->device->get(), m_impl->device->transfer().pool, m_impl->device->transfer().handle, *m_impl->resourcesPool);
 		assert(m_impl->upload != nullptr);
-		m_impl->pipelineCache = std::make_unique<PipelineCache>(m_impl->device->get(), m_impl->resourcesPool->getSetLayouts(), m_impl->resourcesPool->getPushRange(), *m_impl->deferredDeleter);
+		m_impl->pipelineCache = std::make_unique<VulkanRHIPipelineCache>(m_impl->device->get(), m_impl->resourcesPool->getSetLayouts(), m_impl->resourcesPool->getPushRange(), *m_impl->deferredDeleter);
 		assert(m_impl->pipelineCache != nullptr);
 
 		for (std::uint32_t i = 0;i < m_impl->swapchain->imageCount();++i)
@@ -215,42 +145,42 @@ namespace RHI::Vulkan {
 		}
 	}
 
-	BufferHandle VulkanRHIDevice::createBuffer(const BufferDesc& desc, const void* initialData)
+	BufferHandle VulkanRHIDevice::createBuffer(const BufferResource& bufferRes, const void* initialData)
 	{
-		BufferResource bufferRes = toBufferResource(desc);
-		if (!m_impl->resourcesPool->createBuffer(bufferRes))
+		BufferHandle handle = m_impl->resourcesPool->createBuffer(bufferRes);
+		if (!handle.isValid())
 		{
-			return { UINT32_MAX,UINT32_MAX };
+			return {};
 		}
 
-		if (initialData && desc.property == MemoryProperty::HostVisible)
+		if (initialData && bufferRes.property == MemoryProperty::HostVisible)
 		{
-			m_impl->resourcesPool->copyBuffer(bufferRes.handle, initialData, bufferRes.size);
+			m_impl->resourcesPool->copyBuffer(handle, initialData, bufferRes.size);
 		}
-		return bufferRes.handle;
+		return handle;
 	}
-	TextureHandle VulkanRHIDevice::createTexture(const TextureDesc& desc)
+	TextureHandle VulkanRHIDevice::createTexture(const TextureResource& textureRes)
 	{
-		auto textureRes = toTextureResource(desc);
-		if (!m_impl->resourcesPool->createTexture(textureRes))
+		TextureHandle handle = m_impl->resourcesPool->createTexture(textureRes);
+		if (!handle.isValid())
 		{
-			return { UINT32_MAX,UINT32_MAX };
+			return {};
 		}
-		return textureRes.handle;
+		return handle;
 	}
-	SamplerHandle VulkanRHIDevice::createSampler(const SamplerDesc& desc)
+	SamplerHandle VulkanRHIDevice::createSampler(const SamplerResource& samplerRes)
 	{
-		SamplerResource samplerRes = toSamplerResource(desc);
-		if (!m_impl->resourcesPool->createSampler(samplerRes))
+		SamplerHandle handle = m_impl->resourcesPool->createSampler(samplerRes);
+		if (!handle.isValid())
 		{
-			return { UINT32_MAX,UINT32_MAX };
+			return {};
 		}
-		return samplerRes.handle;
+		return handle;
 	}
 
-	PipelineHandle VulkanRHIDevice::createGraphicsPipeline(const GraphicsPipelineDesc& desc)
+	PipelineHandle VulkanRHIDevice::createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline)
 	{
-		return m_impl->pipelineCache->createGraphicsPipeline(toGraphicsPipeline(desc));
+		return m_impl->pipelineCache->createGraphicsPipeline(graphicsPipeline);
 	}
 
 	void VulkanRHIDevice::destroy(BufferHandle handle)
@@ -273,7 +203,7 @@ namespace RHI::Vulkan {
 		m_impl->pipelineCache->destroyPipeline(handle, m_impl->frameSync->currentTimelineValue());
 	}
 
-	void VulkanRHIDevice::updateBuffer(BufferHandle handle, const void* data, std::uint64_t size, std::uint64_t offset)
+	void VulkanRHIDevice::updateBuffer(BufferHandle handle, const void* data, std::uint64_t size)
 	{
 		if (m_impl->resourcesPool->isBufferHostVisible(handle))
 		{
@@ -281,10 +211,36 @@ namespace RHI::Vulkan {
 		}
 	}
 
+	void VulkanRHIDevice::uploadBuffer(BufferHandle srcBuffer, BufferHandle dstBuffer, std::uint64_t size)
+	{
+		if (!m_impl->resourcesPool->isBufferValid(srcBuffer) ||
+			!m_impl->resourcesPool->isBufferValid(dstBuffer))
+		{
+			WJ_LOG_FATAL("src or dst buffer no valid");
+		}
+		m_impl->upload->uploadBuffer(
+			m_impl->resourcesPool->getBuffer(srcBuffer),
+			m_impl->resourcesPool->getBuffer(dstBuffer),
+			size);
+	}
+
 	void VulkanRHIDevice::uploadTexture(TextureHandle handle, const void* data, std::uint64_t size,
 		std::uint32_t mip, std::uint32_t layer)
 	{
-
+		BufferResource staging{};
+		staging.size = size;
+		staging.usage = BufferUsage::TransferSrc;
+		staging.property = MemoryProperty::HostVisible;
+		staging.debugName = "textureStaging";
+		BufferHandle stagingHandle = m_impl->resourcesPool->createBuffer(staging);
+		if (!stagingHandle.isValid())
+		{
+			WJ_LOG_ERROR("Failed to create texture staging buffer");
+			return;
+		}
+		m_impl->resourcesPool->copyBuffer(stagingHandle, data, size);
+		m_impl->upload->copyBufferToImage(stagingHandle, handle, m_impl->resourcesPool->getTextureResource(handle));
+		m_impl->resourcesPool->destroyBuffer(stagingHandle, m_impl->frameSync->currentTimelineValue());
 	}
 
 	void* VulkanRHIDevice::map(BufferHandle handle)
@@ -296,13 +252,51 @@ namespace RHI::Vulkan {
 		return nullptr;
 	}
 
-	std::optional<RHIDevice::Frame> VulkanRHIDevice::beginFrame()
+	bool VulkanRHIDevice::writeFrameDescriptorSet(const std::vector<BufferHandle>& uniformBuffers)
 	{
-		return std::nullopt;
+		return m_impl->resourcesPool->writeFrameDescriptorSet(uniformBuffers);
+	}
+
+	bool VulkanRHIDevice::writebindlessDescriptorSet(const std::vector<TextureHandle>& textures,
+		SamplerHandle sampler, BufferHandle materialBuffer)
+	{
+		return m_impl->resourcesPool->writebindlessDescriptorSet(textures, sampler, materialBuffer);
+	}
+
+	std::optional<RHIFrame> VulkanRHIDevice::beginFrame()
+	{
+		// At the start of each frame, free the resources in the deferred deletion
+		// queue that are safe to release.
+		m_impl->deferredDeleter->deferredDeletion(m_impl->device->get(), m_impl->frameSync->timelineSemaphore());
+
+		// A nullopt means acquire failed; the swapchain must be recreated before
+		// any recording starts.
+		auto frame = m_impl->frameSync->frameBegin(*m_impl->swapchain);
+		if (!frame)
+		{
+			return std::nullopt;
+		}
+
+		frame->area = m_impl->swapchain->area();
+		frame->commandList = m_impl->commandLists[frame->frameIndex].get();
+		frame->commandList->begin();
+
+		m_impl->currentFrame = frame;
+
+		return RHIFrame{
+			.commandList = frame->commandList,
+			.backBuffer = m_impl->backTextureHandle[frame->imageIndex],
+			.frameIndex = frame->frameIndex,
+			.extent = frame->area.extent
+		};
 	}
 	bool VulkanRHIDevice::endFrame()
 	{
-		return false;
+		// Recording must be closed before submit.
+		VulkanRHIFrame frame = *m_impl->currentFrame;
+		frame.commandBuffer = frame.commandList->end();
+
+		return m_impl->frameSync->frameEnd(frame, *m_impl->swapchain);
 	}
 	Format VulkanRHIDevice::getBackBufferFormat()const
 	{
@@ -310,11 +304,22 @@ namespace RHI::Vulkan {
 	}
 	void VulkanRHIDevice::resize(std::uint32_t width, std::uint32_t height)
 	{
-
+		vkQueueWaitIdle(m_impl->device->graphics().handle);
+		for (const TextureHandle& handle : m_impl->backTextureHandle)
+		{
+			m_impl->resourcesPool->unregisterExternalTexture(handle);
+		}
+		m_impl->backTextureHandle.clear();
+		auto newSwapchain = std::make_unique<VulkanRHISwapchain>(*m_impl->device, Extent2D{ width,height }, m_impl->swapchain->get());
+		m_impl->swapchain = std::move(newSwapchain);
+		for (std::uint32_t i = 0;i < m_impl->swapchain->imageCount();++i)
+		{
+			m_impl->backTextureHandle.emplace_back(m_impl->resourcesPool->registerExternalTexture(m_impl->swapchain->image(i), m_impl->swapchain->view(i)));
+		}
 	}
 	void VulkanRHIDevice::waitIdle()
 	{
-
+		vkDeviceWaitIdle(m_impl->device->get());
 	}
 }
 namespace RHI{

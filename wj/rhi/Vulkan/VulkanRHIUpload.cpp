@@ -1,6 +1,6 @@
-#include"Upload.h"
-#include"common.hpp"
-#include"ResourcesPool.h"
+#include"VulkanRHIUpload.h"
+#include"VulkanRHICommon.hpp"
+#include"VulkanRHIResourcesPool.h"
 
 #include<Logger.h>
 
@@ -39,7 +39,7 @@ namespace RHI::Vulkan {
 		}
 	}
 
-	Upload::Upload(VkDevice device,VkCommandPool transferPool,VkQueue transferQueue,ResourcesPool& inResourcesPool):
+	VulkanRHIUpload::VulkanRHIUpload(VkDevice device,VkCommandPool transferPool,VkQueue transferQueue,VulkanRHIResourcesPool& inResourcesPool):
 	m_device(device),m_transferPool(transferPool),m_transferQueue(transferQueue),resourcesPool(&inResourcesPool)
 	{
 		VkCommandBufferAllocateInfo transferCommandInfo{};
@@ -54,14 +54,14 @@ namespace RHI::Vulkan {
 		}
 		DebugName::set(m_transferCommandBuffer,"transferCommandBuffer");
 	}
-	Upload::~Upload() = default;
+	VulkanRHIUpload::~VulkanRHIUpload() = default;
 
 	/*
 	 @param srcBuffer host visible buffer
 	 @param dstBuffer device local buffer
 	 @param bufferSize data size
 	*/
-	void Upload::uploadBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer,VkDeviceSize bufferSize)
+	void VulkanRHIUpload::uploadBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer,VkDeviceSize bufferSize)
 	{
 		// With VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT set, command buffers allocated from this pool can be reset
  		// individually. Before a command buffer is reused, it must be reset.
@@ -70,7 +70,7 @@ namespace RHI::Vulkan {
 
 		}
 
-		//Configure begin info 
+		//Configure begin info
 		VkCommandBufferBeginInfo beginInfo{};
 		beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 		beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
@@ -89,7 +89,7 @@ namespace RHI::Vulkan {
 		submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2;
 		submitInfo.commandBufferInfoCount = 1;
 		submitInfo.pCommandBufferInfos = &commandInfo;
-		
+
 		//Submit transition command
 		if(vkQueueSubmit2(m_transferQueue, 1, &submitInfo, VK_NULL_HANDLE) != VK_SUCCESS)
 		{
@@ -98,14 +98,14 @@ namespace RHI::Vulkan {
 		vkQueueWaitIdle(m_transferQueue);
 	}
 
-	bool Upload::copyBufferToImage(BufferHandle buffer, const TextureResource& texture)
+	bool VulkanRHIUpload::copyBufferToImage(BufferHandle buffer, TextureHandle textureHandle, const TextureResource& texture)
 	{
 		if (resourcesPool == nullptr)
 		{
 			return false;
 		}
 
-		if (!resourcesPool->isBufferValid(buffer) || !resourcesPool->isTextureValid(texture.handle))
+		if (!resourcesPool->isBufferValid(buffer) || !resourcesPool->isTextureValid(textureHandle))
 		{
 			return false;
 		}
@@ -124,7 +124,7 @@ namespace RHI::Vulkan {
 
 		vkBeginCommandBuffer(m_transferCommandBuffer, &beginInfo);
 
-		const VkImage image = resourcesPool->getTexture(texture.handle);
+		const VkImage image = resourcesPool->getTexture(textureHandle);
 		const VkImageSubresourceRange range{
 			.aspectMask = userToVK(texture.aspect),
 			.baseMipLevel = 0,

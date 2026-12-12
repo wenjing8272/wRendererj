@@ -9,28 +9,28 @@
 #include <vector>
 
 namespace RHI::Vulkan {
-	class Device;
+	class VulkanRHIDeviceContext;
 
 	// Window object: owns the VkSwapchainKHR, the swapchain images, the image views,
 	// and one renderFinished semaphore per image.
 	// To recreate the swapchain, construct a new object from the old handles and
 	// let the old one be destroyed.
-	class Swapchain {
+	class VulkanRHISwapchain {
 	public:
 		enum class AcquireResult{
 			Success,
 			OutOfDate
 		};
 
-		Swapchain(const Device& device,
+		VulkanRHISwapchain(const VulkanRHIDeviceContext& device,
 			std::optional<Extent2D> desiredExtent = std::nullopt,
 			VkSwapchainKHR old = VK_NULL_HANDLE);
-		~Swapchain();
+		~VulkanRHISwapchain();
 
-		Swapchain(const Swapchain&) = delete;
-		Swapchain& operator=(const Swapchain&) = delete;
-		Swapchain(Swapchain&&) = delete;
-		Swapchain& operator=(Swapchain&&) = delete;
+		VulkanRHISwapchain(const VulkanRHISwapchain&) = delete;
+		VulkanRHISwapchain& operator=(const VulkanRHISwapchain&) = delete;
+		VulkanRHISwapchain(VulkanRHISwapchain&&) = delete;
+		VulkanRHISwapchain& operator=(VulkanRHISwapchain&&) = delete;
 
 		VkSwapchainKHR get() const { return m_swapchain.swapchain; }
 		Extent2D extent() const { return { m_swapchain.extent.width, m_swapchain.extent.height }; }
@@ -48,7 +48,7 @@ namespace RHI::Vulkan {
 	private:
 		void destroy();
 
-		const Device* m_device{ nullptr };
+		const VulkanRHIDeviceContext* m_device{ nullptr };
 		vkb::Swapchain m_swapchain;
 		std::vector<VkImage> m_images;
 		std::vector<VkImageView> m_views;

@@ -8,17 +8,17 @@
 #include<vulkan/vulkan.h>
 
 namespace RHI::Vulkan{
-    class DeferredDeleter
+    class VulkanRHIDeferredDeleter
     {
     public:
-        DeferredDeleter() = default;
-        ~DeferredDeleter();
-        DeferredDeleter(const DeferredDeleter& otherDeleter) = delete;
-        DeferredDeleter& operator=(const DeferredDeleter& otherDeleter) = delete;
-    
+        VulkanRHIDeferredDeleter() = default;
+        ~VulkanRHIDeferredDeleter();
+        VulkanRHIDeferredDeleter(const VulkanRHIDeferredDeleter& otherDeleter) = delete;
+        VulkanRHIDeferredDeleter& operator=(const VulkanRHIDeferredDeleter& otherDeleter) = delete;
+
         //Add the appropriate resource release timing and lambda deleters to the delayed deletion queue
         void push(std::uint64_t waitValue,std::function<void()> deleter);
-    
+
         void deferredDeletion(VkDevice device,VkSemaphore semaphore);
 
         void flushAll();

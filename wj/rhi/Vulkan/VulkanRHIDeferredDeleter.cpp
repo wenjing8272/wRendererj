@@ -1,16 +1,16 @@
-#include"DeferredDeleter.h"
+#include"VulkanRHIDeferredDeleter.h"
 
 namespace RHI::Vulkan{
-    DeferredDeleter::~DeferredDeleter()
+    VulkanRHIDeferredDeleter::~VulkanRHIDeferredDeleter()
     {
 
     }
-    void DeferredDeleter::push(std::uint64_t waitValue,std::function<void()> deleter)
+    void VulkanRHIDeferredDeleter::push(std::uint64_t waitValue,std::function<void()> deleter)
     {
         std::lock_guard<std::mutex> guard{m_mutex};
         m_deferredDeletions.push_back({waitValue,deleter});
     }
-    void DeferredDeleter::deferredDeletion(VkDevice device,VkSemaphore semaphore)
+    void VulkanRHIDeferredDeleter::deferredDeletion(VkDevice device,VkSemaphore semaphore)
     {
         std::uint64_t finishedValue{0};
         vkGetSemaphoreCounterValue(device, semaphore, &finishedValue);
@@ -21,15 +21,15 @@ namespace RHI::Vulkan{
             m_ready.push_back(std::move(m_deferredDeletions.front()));
             m_deferredDeletions.pop_front();
         }
-    } 
-    
+    }
+
     for(auto& i:m_ready)
     {
         i.deleter();
     }
     m_ready.clear();
     }
-    void DeferredDeleter::flushAll()
+    void VulkanRHIDeferredDeleter::flushAll()
     {
         for(auto& i:m_deferredDeletions)
         {

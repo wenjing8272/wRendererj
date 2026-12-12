@@ -1,5 +1,5 @@
-#include "Swapchain.h"
-#include "Device.h"
+#include "VulkanRHISwapchain.h"
+#include "VulkanRHIDeviceContext.h"
 
 #include <Logger.h>
 
@@ -7,15 +7,15 @@
 
 namespace RHI::Vulkan {
 
-	Swapchain::Swapchain(const Device& device, std::optional<Extent2D> desiredExtent, VkSwapchainKHR old)
+	VulkanRHISwapchain::VulkanRHISwapchain(const VulkanRHIDeviceContext& device, std::optional<Extent2D> desiredExtent, VkSwapchainKHR old)
 		: m_device(&device) {
-		//see Device::Device;
+		//see VulkanRHIDeviceContext::VulkanRHIDeviceContext;
 		try {
 			vkb::SwapchainBuilder builder(device.vkbDevice());
 			if (desiredExtent) {
 				builder.set_desired_extent(desiredExtent->width, desiredExtent->height);
 			}
-			
+
             // By supplying the previous swapchain as oldSwapchain, you let the driver reuse the underlying resources of the old
 			// swapchain rather than allocating everything from scratch.
 			if (old != VK_NULL_HANDLE) {
@@ -50,18 +50,18 @@ namespace RHI::Vulkan {
 				}
 			}
 		}
-		catch (...) 
+		catch (...)
 		{
 			destroy();
 			throw;
 		}
 	}
 
-	Swapchain::~Swapchain() {
+	VulkanRHISwapchain::~VulkanRHISwapchain() {
 		destroy();
 	}
 
-	void Swapchain::destroy() {
+	void VulkanRHISwapchain::destroy() {
 		for (auto& semaphore : m_renderFinished) {
 			if (semaphore != VK_NULL_HANDLE) {
 				vkDestroySemaphore(m_device->get(), semaphore, nullptr);
@@ -85,13 +85,13 @@ namespace RHI::Vulkan {
 	//Acquire the image → the presentation engine signals imageAvailable → your queue waits on it before rendering
 	// @param imageAvailable the semaphore for the current frame's image-acquire
 	// @param imageIndex vkAcquireNextImageKHR returns the index of the acquired swapchain image via pImageIndex.
-	Swapchain::AcquireResult Swapchain::acquire(VkSemaphore imageAvailable,std::uint32_t& imageIndex) const {
+	VulkanRHISwapchain::AcquireResult VulkanRHISwapchain::acquire(VkSemaphore imageAvailable,std::uint32_t& imageIndex) const {
 
-		const auto result = vkAcquireNextImageKHR(m_device->get(), 
+		const auto result = vkAcquireNextImageKHR(m_device->get(),
 												  m_swapchain.swapchain,
-												  UINT64_MAX, 
-												  imageAvailable, 
-												  VK_NULL_HANDLE, 
+												  UINT64_MAX,
+												  imageAvailable,
+												  VK_NULL_HANDLE,
 												  &imageIndex);
 
 		//If result if VK_SUCCESS or VK_SUBOPTIMAL_KHR return AcquireResult::Success,
@@ -106,7 +106,7 @@ namespace RHI::Vulkan {
 	//
 	// @param imageIndex  Index into the swapchain images.
 	// @param queue present queue
-	bool Swapchain::present(std::uint32_t imageIndex,VkQueue queue) const {
+	bool VulkanRHISwapchain::present(std::uint32_t imageIndex,VkQueue queue) const {
 		VkSemaphore renderFinished = m_renderFinished[imageIndex];
 		VkPresentInfoKHR presentInfo{};
 		presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;

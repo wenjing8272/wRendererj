@@ -1,6 +1,5 @@
 #pragma once
 #include<RHITypes.h>
-#include<RHIResource.h>
 #include<glm/glm.hpp>
 #include<Common.h>
 

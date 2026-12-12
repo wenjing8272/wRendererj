@@ -5,8 +5,6 @@ namespace RHI {
 
 	struct TextureResource
 	{
-		TextureHandle handle{};
-
 		ImageType dimension{ ImageType::Image2D };
 
 		ImageTiling tiling{ ImageTiling::Optimal };
@@ -40,8 +38,6 @@ namespace RHI {
 
 	struct SamplerResource
 	{
-		SamplerHandle handle{};
-
 		Filter magFilter{ Filter::Linear };
 		Filter minFilter{ Filter::Linear };
 
@@ -68,8 +64,6 @@ namespace RHI {
 
 	struct BufferResource
 	{
-		BufferHandle handle{};
-
 		std::uint64_t size{ 0 };
 
 		BufferUsage usage{ BufferUsage::None };

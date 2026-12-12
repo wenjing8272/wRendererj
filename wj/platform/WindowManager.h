@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "../RHI/RHITypes.h"
+#include "RHITypes.h"
 
 namespace wrj {
 	class Input;

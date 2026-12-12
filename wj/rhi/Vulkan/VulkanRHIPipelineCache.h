@@ -6,9 +6,9 @@
 #include<vector>
 
 namespace RHI::Vulkan {
-	class DeferredDeleter;
+	class VulkanRHIDeferredDeleter;
 
-	struct PipelineRecord
+	struct VulkanRHIPipelineRecord
 	{
 		VkPipeline pipeline{ VK_NULL_HANDLE };
 
@@ -16,12 +16,12 @@ namespace RHI::Vulkan {
 		bool alive{ false };
 	};
 
-	class PipelineCache
+	class VulkanRHIPipelineCache
 	{
 	public:
-		PipelineCache(VkDevice device, const std::vector<VkDescriptorSetLayout>& setLayouts,
-			const VkPushConstantRange& pushRange, DeferredDeleter& deferredDeleter);
-		~PipelineCache();
+		VulkanRHIPipelineCache(VkDevice device, const std::vector<VkDescriptorSetLayout>& setLayouts,
+			const VkPushConstantRange& pushRange, VulkanRHIDeferredDeleter& deferredDeleter);
+		~VulkanRHIPipelineCache();
 
 		PipelineHandle createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline);
 		// 句柄立即失效，VkPipeline 延迟到时间线越过 retireValue 再销毁
@@ -36,9 +36,9 @@ namespace RHI::Vulkan {
 		const std::vector<std::uint32_t> readShader(const std::filesystem::path& shaderFile);
 
 		VkDevice m_device{ VK_NULL_HANDLE };
-		DeferredDeleter* m_deferredDeleter{ nullptr };
+		VulkanRHIDeferredDeleter* m_deferredDeleter{ nullptr };
 
-		std::vector<PipelineRecord> m_pipelines;
+		std::vector<VulkanRHIPipelineRecord> m_pipelines;
 
 		VkPipelineLayout m_pipelineLayout{ VK_NULL_HANDLE };
 	};

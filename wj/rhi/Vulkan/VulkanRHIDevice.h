@@ -17,22 +17,27 @@ namespace RHI::Vulkan {
 		VulkanRHIDevice(VulkanRHIDevice&&) = delete;
 		VulkanRHIDevice& operator=(VulkanRHIDevice&&) = delete;
 
-		BufferHandle createBuffer(const BufferDesc& desc, const void* initialData) override;
-		TextureHandle createTexture(const TextureDesc& desc) override;
-		SamplerHandle createSampler(const SamplerDesc& desc) override;
-		PipelineHandle createGraphicsPipeline(const GraphicsPipelineDesc& desc) override;
+		BufferHandle createBuffer(const BufferResource& bufferRes, const void* initialData) override;
+		TextureHandle createTexture(const TextureResource& textureRes) override;
+		SamplerHandle createSampler(const SamplerResource& samplerRes) override;
+		PipelineHandle createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline) override;
 
 		void destroy(BufferHandle handle) override;
 		void destroy(TextureHandle handle) override;
 		void destroy(SamplerHandle handle) override;
 		void destroy(PipelineHandle handle) override;
 
-		void updateBuffer(BufferHandle handle, const void* data, std::uint64_t size, std::uint64_t offset) override;
+		void updateBuffer(BufferHandle handle, const void* data, std::uint64_t size) override;
+		void uploadBuffer(BufferHandle srcBuffer, BufferHandle dstBuffer, std::uint64_t size) override;
 		void uploadTexture(TextureHandle handle, const void* data, std::uint64_t size,
 						   std::uint32_t mip, std::uint32_t layer) override;
 		void* map(BufferHandle handle) override;
 
-		std::optional<Frame> beginFrame() override;
+		bool writeFrameDescriptorSet(const std::vector<BufferHandle>& uniformBuffers) override;
+		bool writebindlessDescriptorSet(const std::vector<TextureHandle>& textures,
+										SamplerHandle sampler, BufferHandle materialBuffer) override;
+
+		std::optional<RHIFrame> beginFrame() override;
 		bool endFrame() override;
 		Format getBackBufferFormat() const override;
 		void resize(std::uint32_t width, std::uint32_t height) override;
