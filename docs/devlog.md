@@ -1,6 +1,6 @@
 # 开发日志
 
-## 2026-12-10 ~ 12-12 工程结构重组
+## 2026-12-10 ~ 12-14 工程结构重组
 
 基础 RHI 封装、模型加载、bindless 贴图跑通之后，对目录和构建做了一轮整理
 
@@ -13,7 +13,7 @@ wRendererj/
 ├─ wj/
 │  ├─ core/                # Logger
 │  ├─ platform/            # 窗口、输入（GLFW 封装）
-│  ├─render/             # 管理渲染逻辑，在main里面初始化window，RHIDevice，并且加载数据
+│  ├─ render/             # 管理渲染逻辑，在main里面初始化window，RHIDevice，并且加载数据
 │  ├─ rhi/
 │  │  ├─ include/          # 对外接口（PUBLIC 导出）
 │  │  └─ Vulkan/           # Vulkan 后端实现（PRIVATE，不导出）
@@ -22,6 +22,9 @@ wRendererj/
 ├─ Asset/                  # DamagedHelmet、Sponza（Git LFS）
 └─ docs/
 ```
+**Render**: renderer构造会初始化刚刚的vertexBuffer，indexBuffer，以及UBO（每一帧会改变的数据），SSBO（不会频繁变化的参数），用一个标志记录是否重建，
+main.cpp里面在开始检查窗口尺寸是否变化以及render里面的标志为，如果其一为true就会重建交换链，并且待遇renderer.resize(params)
+main.cpp会更新相机参数，最后调用renderer.render（params），内部会检查当前持有的场景数据版本是否与场景本身的版本相同，如果不同说明场景的资源发生变化，会重建vertexBuffer，以及indexBuffer
 
 **着色器编译独立**：shader 编译函数和 target 从根 CMakeLists 挪到 `wj/shaders/CMakeLists.txt`，产物仍输出到 `build/Shaders/`（RHI 的 `SHADER_DIR` 宏依赖该路径）
 

@@ -1,6 +1,7 @@
 
 add_library(Render
-	render.cpp
+	Renderer.cpp
+	TestPass.cpp
 )
 
 target_include_directories(Render PUBLIC 

@@ -65,16 +65,19 @@ namespace Scene {
 
 		bool loadglTF(const std::string& path);
 
-		std::uint64_t getVertexSize();
-		void* getVertexData();
+		std::uint64_t getVertexSize() const;
+		const void* getVertexData() const;
 
-        std::uint64_t getIndexSize();
-        void* getIndexData();
+        std::uint64_t getIndexSize() const;
+        const void* getIndexData() const;
 
 		const std::vector<MeshData>& getMesh()const { return meshes; }
 		const std::vector<TextureData>& getTextures()const { return textures; }
         const std::vector<Material>& getMaterials()const{return materials;}
+		std::uint64_t getVersion()const { return m_version; }
 	private:
+
+		std::uint64_t m_version{ 0 };
 
 		std::vector<std::uint32_t> m_indices;
 		std::vector<MeshData> meshes;

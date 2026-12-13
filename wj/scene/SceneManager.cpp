@@ -36,7 +36,7 @@ namespace{
 	{
 		WJ_LOG_DEBUG("scene manager");
 	}
-	std::uint64_t SceneManager::getVertexSize()
+	std::uint64_t SceneManager::getVertexSize() const
 	{
 		if (meshes.empty())
 		{
@@ -47,17 +47,17 @@ namespace{
 		return meshes[0].vertices.size() * sizeof(Vertex);
 	}
 	
-	void* SceneManager::getVertexData()
+	const void* SceneManager::getVertexData() const
 	{
 		return meshes[0].vertices.data();
 	}
 
-    std::uint64_t SceneManager::getIndexSize()
+    std::uint64_t SceneManager::getIndexSize() const
     {
 		//std::cout << "indices bytes: " << meshes[0].indices.size() * sizeof(std::uint32_t) << '\n';
         return meshes[0].indices.size() * sizeof(std::uint32_t);
     }
-    void* SceneManager::getIndexData()
+    const void* SceneManager::getIndexData() const
     {
         return meshes[0].indices.data();
     }
@@ -176,6 +176,10 @@ namespace{
 			return false;
 		}
 
+		meshes.clear();
+		textures.clear();
+		materials.clear();
+
 		for (const auto& mesh : model.meshes)
 		{
 			MeshData meshData{};
@@ -275,6 +279,7 @@ namespace{
 		}
 
         loadModelMaterial(model,materials);
+		++m_version;
 		return true;
 	}
 }
