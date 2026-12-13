@@ -61,9 +61,6 @@ else()
     target_compile_options(${CMAKE_PROJECT_NAME} PRIVATE -Wall -Wextra -Wshadow)
 endif()
 
-# 编译程序前先编译 shader
-add_dependencies(${PROJECT_NAME} Shaders ShadersReflection)
-
 add_custom_command(TARGET ${CMAKE_PROJECT_NAME} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${CMAKE_CURRENT_SOURCE_DIR}/Asset

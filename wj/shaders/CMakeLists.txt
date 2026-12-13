@@ -51,16 +51,3 @@ add_slang_shaders(Shaders
         ${CMAKE_CURRENT_SOURCE_DIR}
         ${CMAKE_CURRENT_SOURCE_DIR}/Common
 )
-
-# 生成反射数据供 RHI 使用
-add_custom_command(
-    OUTPUT ${CMAKE_BINARY_DIR}/Shaders/Common.json
-    COMMAND "${SLANGC_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/Common/Common.slang"
-            -target spirv
-            -skip-codegen
-            -reflection-json "${CMAKE_BINARY_DIR}/Shaders/Common.json"
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Common/Common.slang"
-    COMMENT "Generating shader reflection data"
-    VERBATIM
-)
-add_custom_target(ShadersReflection DEPENDS ${CMAKE_BINARY_DIR}/Shaders/Common.json)
