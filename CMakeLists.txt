@@ -34,9 +34,9 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/core)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/platform)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/scene)
 
-add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/rhi)
 # 着色器编译规则在 wj/shaders/CMakeLists.txt 中，产物输出到 <build>/Shaders/
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/shaders)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/rhi)
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/render)
 

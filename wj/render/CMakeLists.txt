@@ -12,4 +12,5 @@ target_link_libraries(Render PUBLIC
 	RHI
 	Scene
 	Core
+	shaders_common
 )

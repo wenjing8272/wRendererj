@@ -42,6 +42,11 @@ namespace Scene {
 		std::vector<Submesh> submeshes;
 	};
 
+	struct NodeItem {
+		std::uint32_t meshIndex;
+		glm::mat4 modelMatrix;
+	};
+
 	struct TextureData
 	{
 		std::uint32_t width{ 0 };
@@ -74,6 +79,7 @@ namespace Scene {
 		const std::vector<MeshData>& getMesh()const { return meshes; }
 		const std::vector<TextureData>& getTextures()const { return textures; }
         const std::vector<Material>& getMaterials()const{return materials;}
+		const std::vector<NodeItem>& getNodes()const { return nodes; }
 		std::uint64_t getVersion()const { return m_version; }
 	private:
 
@@ -83,7 +89,8 @@ namespace Scene {
 		std::vector<MeshData> meshes;
 
 		std::vector<TextureData> textures;
-
         std::vector<Material> materials;
+
+		std::vector<NodeItem> nodes;
 	};
 }

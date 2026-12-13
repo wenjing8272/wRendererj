@@ -31,6 +31,7 @@ target_include_directories(RHI
 target_link_libraries(RHI
     PUBLIC
         Core
+        shaders_common
     PRIVATE
         Vulkan::Vulkan
         vk-bootstrap::vk-bootstrap

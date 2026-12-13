@@ -1,9 +1,5 @@
 #pragma once
 
-#define PI 3.1415926
-#define MAX_SAMPLES 64
-#define MAX_TEXTURES 1024
-
 #ifdef __cplusplus  
 #define ALIGNAS(x) alignas(x)
 #include<cstdint>

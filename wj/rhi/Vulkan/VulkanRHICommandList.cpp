@@ -4,6 +4,7 @@
 
 #include"VulkanRHIResourcesPool.h"
 #include"VulkanRHIPipelineCache.h"
+#include"VulkanRHICommon.hpp"
 
 #include<stdexcept>
 
@@ -164,7 +165,10 @@ namespace RHI::Vulkan {
 	{
 		vkCmdDraw(m_impl->commandBuffer, vertexCount, instanceCount, firstVertex, firstInstance);
 	}
-
+	void VulkanRHICommandList::pushConstants(PushConstant& pushConstant,ShaderStage stage,std::uint32_t offset,std::uint32_t size)
+	{
+		vkCmdPushConstants(m_impl->commandBuffer, m_impl->pipelineCache->getPipelineLayout(), userToVK(stage), offset, size, &pushConstant);
+	}
 	void VulkanRHICommandList::drawIndex(std::uint32_t indexCount, std::uint32_t instanceCount, std::uint32_t firstIndex, std::uint32_t vertexOffset, std::uint32_t firstInstance)
 	{
 		vkCmdDrawIndexed(m_impl->commandBuffer, indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);

@@ -3,6 +3,8 @@
 #include<ktx.h>
 #include<stb_image.h>
 #include<Logger.h>
+#include"glm/gtc/matrix_transform.hpp"
+#include"glm/gtc/quaternion.hpp"
 
 #include<filesystem>
 #include<utility>
@@ -10,22 +12,58 @@
 namespace Scene {
 
 namespace{
-    void loadModelMaterial(const tinygltf::Model& model,std::vector<Material>& materials)
-    {
-        WJ_LOG_INFO("load model materials");
-        for(const auto& material:model.materials)
-        {
-            Material aMaterial{};
-            aMaterial.baseColorFactor = glm::vec4(material.pbrMetallicRoughness.baseColorFactor[0],material.pbrMetallicRoughness.baseColorFactor[1],material.pbrMetallicRoughness.baseColorFactor[2],material.pbrMetallicRoughness.baseColorFactor[3]);
-            aMaterial.roughnessFactor = material.pbrMetallicRoughness.roughnessFactor;
-            aMaterial.metallicFactor = material.pbrMetallicRoughness.metallicFactor;
-            aMaterial.baseColorTexIndex = model.textures[material.pbrMetallicRoughness.baseColorTexture.index].source;
-            aMaterial.metallicRoughnessTexIndex = model.textures[material.pbrMetallicRoughness.metallicRoughnessTexture.index].source;
-            aMaterial.normalTexIndex = model.textures[material.normalTexture.index].source;
-            aMaterial.aoTexIndex = model.textures[material.occlusionTexture.index].source;
-            materials.emplace_back(aMaterial);
-        }
-    }
+	void loadModelMaterial(const tinygltf::Model& model, std::vector<Material>& materials)
+	{
+		WJ_LOG_INFO("load model materials");
+		for (const auto& material : model.materials)
+		{
+			Material aMaterial{};
+			aMaterial.baseColorFactor = glm::vec4(material.pbrMetallicRoughness.baseColorFactor[0], material.pbrMetallicRoughness.baseColorFactor[1], material.pbrMetallicRoughness.baseColorFactor[2], material.pbrMetallicRoughness.baseColorFactor[3]);
+			aMaterial.roughnessFactor = material.pbrMetallicRoughness.roughnessFactor;
+			aMaterial.metallicFactor = material.pbrMetallicRoughness.metallicFactor;
+			aMaterial.baseColorTexIndex = model.textures[material.pbrMetallicRoughness.baseColorTexture.index].source;
+			aMaterial.metallicRoughnessTexIndex = model.textures[material.pbrMetallicRoughness.metallicRoughnessTexture.index].source;
+			aMaterial.normalTexIndex = model.textures[material.normalTexture.index].source;
+			aMaterial.aoTexIndex = model.textures[material.occlusionTexture.index].source;
+			materials.emplace_back(aMaterial);
+		}
+	}
+
+	void modelNodeDFS(const tinygltf::Model& model, std::vector<NodeItem>& nodes,int nodeIndex,glm::mat4 parentNode)
+	{
+		NodeItem node;
+		node.meshIndex = model.nodes[nodeIndex].mesh;
+		glm::mat4 currentNodeMatrix = glm::mat4(1.0f);
+		const auto& modelNode = model.nodes[nodeIndex];
+		if (model.nodes[nodeIndex].matrix.size() == 16)
+		{
+			glm::mat4 local = glm::mat4(1.0f);
+			for (int col = 0;col < 4;++col)
+				for (int row = 0;row < 4;++row)
+					local[col][row] = static_cast<float>(modelNode.matrix[col * 4 + row]);
+			currentNodeMatrix = parentNode * local;
+		}
+		else
+		{
+			glm::mat4 T = modelNode.translation.size() == 3 ? glm::translate(glm::mat4(1.0f), glm::vec3(modelNode.translation[0], modelNode.translation[1], modelNode.translation[2])) : glm::mat4(1.0f);
+			glm::mat4 R = modelNode.rotation.size() == 4 ? glm::mat4_cast(glm::quat(modelNode.rotation[3], modelNode.rotation[0], modelNode.rotation[1], modelNode.rotation[2])) : glm::mat4(1.0f);
+			glm::mat4 S = modelNode.scale.size() == 3 ? glm::scale(glm::mat4(1.0f), glm::vec3(modelNode.scale[0], modelNode.scale[1], modelNode.scale[2])) : glm::mat4(1.0f);
+
+			currentNodeMatrix = parentNode * T * R * S;
+		}
+
+		node.modelMatrix = currentNodeMatrix;
+
+		if (node.meshIndex >= 0)
+		{
+			nodes.push_back(node);
+		}
+
+		for (const auto& childrenNodeIndex : model.nodes[nodeIndex].children)
+		{
+			modelNodeDFS(model, nodes,childrenNodeIndex, currentNodeMatrix);
+		}
+	}
 }
 
 	SceneManager::SceneManager()
@@ -277,8 +315,16 @@ namespace{
 			tex.name = std::move(model.images[i].name);
 			tex.texData = std::move(model.images[i].image);
 		}
-
         loadModelMaterial(model,materials);
+		if (model.defaultScene < 0 || model.defaultScene >= model.scenes.size())
+		{
+			WJ_LOG_ERROR("no has scene,casacascas");
+		}
+		const auto& roots = model.scenes[model.defaultScene].nodes;
+		for (int root : roots)
+		{
+			modelNodeDFS(model, nodes, root, glm::mat4(1.0f));
+		}
 		++m_version;
 		return true;
 	}

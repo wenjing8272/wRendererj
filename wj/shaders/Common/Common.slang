@@ -1,5 +1,9 @@
 #include "Common.h"
 
+#define PI 3.1415926
+#define MAX_SAMPLERS 64
+#define MAX_TEXTURES 1024
+
 struct VSInput
 {
 	[[vk::location(0)]]float3 inPosition;
@@ -23,7 +27,7 @@ struct ss
 
 [[vk::binding(0, 0)]]ConstantBuffer<UniformBuffer> ub;
 
-[[vk::binding(0,1)]]SamplerState gSamplers[MAX_SAMPLES];
+[[vk::binding(0,1)]]SamplerState gSamplers[MAX_SAMPLERS];
 
 [[vk::binding(1,1)]]Texture2D gTextures[MAX_TEXTURES];
 

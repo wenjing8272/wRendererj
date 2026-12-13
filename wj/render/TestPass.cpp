@@ -1,4 +1,5 @@
 #include"TestPass.h"
+#include"RHITypes.h"
 #include"RHIDevice.h"
 #include"RHICommandList.h"
 #include"SceneManager.h"
@@ -55,10 +56,15 @@ namespace Render {
 		commandList.setScissor(renderArea);
 		commandList.bindVertexBuffer(m_vertexBuffer);
 		commandList.bindIndexBuffer(m_indexBuffer);
-		for (const auto& m : scene.getMesh())
+		const auto& meshes = scene.getMesh();
+		for (const auto& node : scene.getNodes())
 		{
-			for (const auto& sub : m.submeshes)
+			PushConstant pc{};
+			pc.modelMatrix = node.modelMatrix;
+			for (const auto& sub : meshes[node.meshIndex].submeshes)
 			{
+				pc.materialIndex = sub.materialIndex;
+				commandList.pushConstants(pc, RHI::ShaderStage::Vertex | RHI::ShaderStage::Fragment, 0, sizeof(PushConstant));
 				commandList.drawIndex(sub.indexCount, 1, sub.firstIndex, 0, 0);
 			}
 		}
