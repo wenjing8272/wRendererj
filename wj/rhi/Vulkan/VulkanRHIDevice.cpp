@@ -9,6 +9,7 @@
 #include "VulkanRHIResourcesPool.h"
 #include "VulkanRHISwapchain.h"
 #include "VulkanRHIUpload.h"
+#include "imgui_impl_vulkan.h"
 
 #include"RHICommandList.h"
 

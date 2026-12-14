@@ -17,6 +17,7 @@ add_library(RHI STATIC
     include/RHITypes.h
     include/DescriptorLayout.h
     include/RHIResource.h
+    ${PROJECT_SOURCE_DIR}/external/imgui/backends/imgui_impl_vulkan.cpp
 )
 
 # include/ 放对外接口
@@ -25,6 +26,7 @@ target_include_directories(RHI
         ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/Vulkan
+        ${PROJECT_SOURCE_DIR}/external/imgui/backends/imgui_impl_vulkan.h 
 )
 
 # Vulkan 相关库只被 RHI 内部实现使用
@@ -37,6 +39,7 @@ target_link_libraries(RHI
         vk-bootstrap::vk-bootstrap
         vma
         spirv-reflect-static
+        imgui
 )
 
 target_compile_definitions(RHI PRIVATE

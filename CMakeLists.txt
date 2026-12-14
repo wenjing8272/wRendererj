@@ -37,13 +37,14 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/scene)
 # 着色器编译规则在 wj/shaders/CMakeLists.txt 中，产物输出到 <build>/Shaders/
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/shaders)
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/rhi)
+add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/ui)
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/wj/render)
 
 # 创建自己的目标
 add_executable(${PROJECT_NAME}
     main.cpp
-)
+ )
 target_include_directories(${PROJECT_NAME} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/wj
 )
@@ -53,6 +54,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     RHI
     Render
     Scene
+    UI
 )
 
 if (MSVC)

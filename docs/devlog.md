@@ -1,5 +1,17 @@
 # 开发日志
 
+## 
+      core/       Logger, Math, Container
+      platform/   WindowManager, Input
+      rhi/        include/（对外）+ Vulkan/（私有）
+      asset/      Loader(glTF/ktx/stb)
+      ecs/        World, Entity, SparseSet
+      scene/      Scene, Components, Systems, RenderScene extract
+      render/     Renderer, FrameGraph, RenderPass, Passes,
+                  MeshCache/TextureCache, Cull
+      shaders/    Slang 源 + 构建期编译
+    main.cpp
+
 ## 2026-12-10 ~ 12-14 工程结构重组
 
 基础 RHI 封装、模型加载、bindless 贴图跑通之后，对目录和构建做了一轮整理

@@ -83,7 +83,7 @@ int main()
 				renderer.resize(framebufferSize.width, framebufferSize.height);
 			}
 
-			//controller.move = glm::vec3{ 0.0f };
+			controller.move = glm::vec3{ 0.0f };
 			controller.deltaTime = deltaT;
 			controller.height = framebufferSize.height;
 			controller.width = framebufferSize.width;
