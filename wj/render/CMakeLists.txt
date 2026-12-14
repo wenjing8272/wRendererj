@@ -13,4 +13,5 @@ target_link_libraries(Render PUBLIC
 	Scene
 	Core
 	shaders_common
+	UI
 )

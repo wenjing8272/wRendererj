@@ -5,6 +5,7 @@
 #include"DescriptorLayout.h"
 #include"SceneManager.h"
 #include"Camera.h"
+#include"UI.h"
 
 #include"RenderPass.h"
 #include"TestPass.h"
@@ -201,7 +202,7 @@ namespace Render {
 
 		m_impl->swapchainDirty = false;
 	}
-	void Renderer::render(const Scene::SceneManager& scene, const Scene::Camera& camera)
+	void Renderer::render(const Scene::SceneManager& scene, const Scene::Camera& camera,const UI::UI& ui)
 	{
 		if (scene.getVersion() != m_impl->sceneVersion)
 		{
@@ -235,6 +236,8 @@ namespace Render {
 				pass->execute(*frame->commandList, frame->frameIndex, scene);
 			}
 		}
+
+		m_impl->device->renderImgui(frame->frameIndex);
 		frame->commandList->endRendering(frame->backBuffer);
 
 		if (!m_impl->device->endFrame())

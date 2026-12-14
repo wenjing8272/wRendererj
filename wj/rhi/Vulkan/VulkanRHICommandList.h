@@ -36,6 +36,8 @@ namespace RHI::Vulkan {
 		void drawIndex(std::uint32_t indexCount, std::uint32_t instanceCount, std::uint32_t firstIndex, std::uint32_t vertexOffset, std::uint32_t firstInstance)override;
 		void pushConstants(PushConstant& pushConstant, ShaderStage stage, std::uint32_t offset, std::uint32_t size)override;
 		void endRendering(TextureHandle colorTexture)override;
+
+		VkCommandBuffer getCommandBuffer();
 	private:
 		void beginRendering(VkImage image, VkImageView imageView, Area2D renderArea, TextureHandle depthTexture);
 		void endRendering(VkImage image);

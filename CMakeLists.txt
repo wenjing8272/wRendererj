@@ -55,6 +55,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
     Render
     Scene
     UI
+    imgui
 )
 
 if (MSVC)

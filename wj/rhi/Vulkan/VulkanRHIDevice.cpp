@@ -31,7 +31,7 @@ namespace RHI::Vulkan {
 		// through this object, so each frame sees a single, consistent snapshot.
 		std::unique_ptr<VulkanRHISwapchain>swapchain = nullptr;
 
-		Format backTextureFormat;
+		VkFormat backTextureFormat;
 
 		// FrameSync owns the per-frame-in-flight synchronization objects (image-available
 		// semaphores and the graphics timeline); image acquire/present is delegated to
@@ -101,7 +101,7 @@ namespace RHI::Vulkan {
 		assert(m_impl->device != nullptr);
 		m_impl->swapchain = std::make_unique<VulkanRHISwapchain>(*m_impl->device);
 		assert(m_impl->swapchain != nullptr);
-		m_impl->backTextureFormat = vkToUserFormat(m_impl->swapchain->format());
+		m_impl->backTextureFormat = m_impl->swapchain->format();
 		m_impl->frameSync = std::make_unique<VulkanRHIFrameSync>(m_impl->device->get(), m_impl->device->graphics().handle);
 		assert(m_impl->frameSync != nullptr);
 		m_impl->deferredDeleter = std::make_unique<VulkanRHIDeferredDeleter>();
@@ -280,7 +280,7 @@ namespace RHI::Vulkan {
 	}
 	Format VulkanRHIDevice::getBackBufferFormat()const
 	{
-		return m_impl->backTextureFormat;
+		return vkToUserFormat(m_impl->backTextureFormat);
 	}
 	void VulkanRHIDevice::resize(std::uint32_t width, std::uint32_t height)
 	{
@@ -302,6 +302,57 @@ namespace RHI::Vulkan {
 	void VulkanRHIDevice::waitIdle()
 	{
 		vkDeviceWaitIdle(m_impl->device->get());
+	}
+
+	namespace {
+		void checkVkResult(VkResult result)
+		{
+			if (result == VK_SUCCESS) return;
+			WJ_LOG_FATAL("Dear ImGui Vulkan backend failed, VkResult: {}",
+				std::to_string(static_cast<int>(result)));
+		}
+	}
+
+	void VulkanRHIDevice::initImgui()
+	{
+		ImGui_ImplVulkan_InitInfo info{};
+		info.ApiVersion = VK_API_VERSION_1_3;
+		info.Instance = m_impl->device->instance();
+		info.PhysicalDevice = m_impl->device->physicalDevice();
+		info.Device = m_impl->device->get();
+		info.QueueFamily = m_impl->device->graphics().family;
+		info.Queue = m_impl->device->graphics().handle;
+		info.DescriptorPoolSize = 64;   // Backend creates and owns its descriptor pool.
+		info.MinImageCount = m_impl->swapchain->imageCount();
+		info.ImageCount = m_impl->swapchain->imageCount();
+		info.UseDynamicRendering = true;
+		info.MinAllocationSize = 1024 * 1024;
+		info.CheckVkResultFn = checkVkResult;
+
+		// Color-only dynamic rendering pass: no depth attachment, so leave depthAttachmentFormat unset.
+		info.PipelineInfoMain.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
+		info.PipelineInfoMain.PipelineRenderingCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
+		info.PipelineInfoMain.PipelineRenderingCreateInfo.colorAttachmentCount = 1;
+		info.PipelineInfoMain.PipelineRenderingCreateInfo.pColorAttachmentFormats = &m_impl->backTextureFormat;
+		info.PipelineInfoMain.PipelineRenderingCreateInfo.depthAttachmentFormat = VK_FORMAT_D32_SFLOAT;
+
+		if (!ImGui_ImplVulkan_Init(&info))
+			WJ_LOG_FATAL("ImGui_ImplVulkan_Init failed");
+
+		ImGui_ImplVulkan_SetMinImageCount(m_impl->swapchain->imageCount());
+	}
+	void VulkanRHIDevice::shutDownImgui()
+	{
+		vkQueueWaitIdle(m_impl->device->graphics().handle);
+		ImGui_ImplVulkan_Shutdown();
+	}
+	void VulkanRHIDevice::newFrameImgui()
+	{
+		ImGui_ImplVulkan_NewFrame();
+	}
+	void VulkanRHIDevice::renderImgui(std::uint32_t frameIndex)
+	{
+		ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), m_impl->commandLists[frameIndex]->getCommandBuffer());
 	}
 }
 namespace RHI{

@@ -50,4 +50,6 @@
     - 固定frame，bindless
 
 ## RHI的后端实现会暴露Vulkan的一些字段给UI层
-    -
+    - Render里面每帧在调用每个Pass之后在endRendering之前调用renderImgui，将UI界面渲染在场景之前（在初始化Imgui的的时候需要配置深度格式）
+    - RHI在底层初始化Imgui需要的Vulkan参数，并且提供销毁接口，
+      提供newFrameImgui去，配置这一帧需要渲染的UI状态，以及渲染接口（传入frame index）

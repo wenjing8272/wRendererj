@@ -73,6 +73,10 @@ namespace RHI {
 		virtual void resize(std::uint32_t width, std::uint32_t height) = 0;
 		virtual void waitIdle() = 0;
 
+		virtual void initImgui() = 0;
+		virtual void shutDownImgui() = 0;
+		virtual void newFrameImgui() = 0;
+		virtual void renderImgui(std::uint32_t frameIndex) = 0;
 	protected:
 		RHIDevice() = default;
 	};

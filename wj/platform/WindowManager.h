@@ -34,7 +34,7 @@ namespace Platform {
 		const RHI::Extent2D getFramebufferSize() const;
 		void waitEvents() const;
 
-		const GLFWwindow* getGLFWWindow()const { return m_window; }
+		GLFWwindow* getGLFWWindow()const { return m_window; }
 	private:
 		std::uint32_t m_width{ 0 };
 		std::uint32_t m_height{ 0 };

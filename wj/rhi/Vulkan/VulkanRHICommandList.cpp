@@ -188,6 +188,11 @@ namespace RHI::Vulkan {
 						 VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_NONE });
 	}
 
+	VkCommandBuffer VulkanRHICommandList::getCommandBuffer()
+	{
+		return m_impl->commandBuffer;
+	}
+
 	void VulkanRHICommandList::transitionImage(VkImage image, const VulkanRHITransitionInformation& transInfo)
 	{
 		VkImageMemoryBarrier2 barrier{};

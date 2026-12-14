@@ -1,12 +1,13 @@
 //
+#include"Logger.h"
 #include"platform/WindowManager.h"
 #include"platform/Input.h"
 #include"RHITypes.h"
 #include"RHIDevice.h"
-#include<Camera.h>
-#include<SceneManager.h>
-#include<Logger.h>
-
+#include"Camera.h"
+#include"SceneManager.h"
+#include"UI.h"
+#include"imgui.h"
 #include"Renderer.h"
 
 #include<chrono>
@@ -57,6 +58,10 @@ int main()
 
 		Render::Renderer renderer{ *device, manager, initFramebufferSize.width, initFramebufferSize.height };
 
+
+		UI::UI ui{};
+		ui.init(*device, windowManager);
+
 		while (!windowManager.windowShouldClose())
 		{
 			const auto nowTime = std::chrono::steady_clock::now();
@@ -105,8 +110,11 @@ int main()
 			}
 			camera.updateUbo(controller);
 
+			ui.newFrame();
+			ui.draw(deltaT);
+			ImGui::Render();
 
-			renderer.render(manager, camera);
+			renderer.render(manager, camera,ui);
 		}
 	}
 	catch (const std::exception& e)
