@@ -58,7 +58,6 @@ int main()
 
 		Render::Renderer renderer{ *device, manager, initFramebufferSize.width, initFramebufferSize.height };
 
-
 		UI::UI ui{};
 		ui.init(*device, windowManager);
 

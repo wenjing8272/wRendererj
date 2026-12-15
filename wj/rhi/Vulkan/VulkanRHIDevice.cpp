@@ -9,7 +9,7 @@
 #include "VulkanRHIResourcesPool.h"
 #include "VulkanRHISwapchain.h"
 #include "VulkanRHIUpload.h"
-#include "imgui_impl_vulkan.h"
+#include"VulkanRHIDebugUI.h"
 
 #include"RHICommandList.h"
 
@@ -61,6 +61,8 @@ namespace RHI::Vulkan {
 
 		// beginFrame 到 endFrame 之间的帧数据，endFrame 用它提交。
 		std::optional<VulkanRHIFrame> currentFrame;
+
+		std::unique_ptr<RHIDebugUI> debugUI = nullptr;
 	};
 
 	VulkanRHIDevice::Impl::~Impl()
@@ -83,6 +85,7 @@ namespace RHI::Vulkan {
 		pipelineCache.reset();
 		//std::cout << "renderContext" << "\n";
 		upload.reset();
+		debugUI.reset();
 		frameSync.reset();
 		for (auto& commandList : commandLists)
 		{
@@ -304,55 +307,17 @@ namespace RHI::Vulkan {
 		vkDeviceWaitIdle(m_impl->device->get());
 	}
 
-	namespace {
-		void checkVkResult(VkResult result)
+	RHI::RHIDebugUI& VulkanRHIDevice::getDebugUI()
+	{
+		if (m_impl->debugUI == nullptr)
 		{
-			if (result == VK_SUCCESS) return;
-			WJ_LOG_FATAL("Dear ImGui Vulkan backend failed, VkResult: {}",
-				std::to_string(static_cast<int>(result)));
+			m_impl->debugUI = std::make_unique<VulkanRHIDebugUI>(
+				*m_impl->device,
+				m_impl->commandLists,
+				m_impl->backTextureFormat);
 		}
-	}
 
-	void VulkanRHIDevice::initImgui()
-	{
-		ImGui_ImplVulkan_InitInfo info{};
-		info.ApiVersion = VK_API_VERSION_1_3;
-		info.Instance = m_impl->device->instance();
-		info.PhysicalDevice = m_impl->device->physicalDevice();
-		info.Device = m_impl->device->get();
-		info.QueueFamily = m_impl->device->graphics().family;
-		info.Queue = m_impl->device->graphics().handle;
-		info.DescriptorPoolSize = 64;   // Backend creates and owns its descriptor pool.
-		info.MinImageCount = m_impl->swapchain->imageCount();
-		info.ImageCount = m_impl->swapchain->imageCount();
-		info.UseDynamicRendering = true;
-		info.MinAllocationSize = 1024 * 1024;
-		info.CheckVkResultFn = checkVkResult;
-
-		// Color-only dynamic rendering pass: no depth attachment, so leave depthAttachmentFormat unset.
-		info.PipelineInfoMain.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
-		info.PipelineInfoMain.PipelineRenderingCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
-		info.PipelineInfoMain.PipelineRenderingCreateInfo.colorAttachmentCount = 1;
-		info.PipelineInfoMain.PipelineRenderingCreateInfo.pColorAttachmentFormats = &m_impl->backTextureFormat;
-		info.PipelineInfoMain.PipelineRenderingCreateInfo.depthAttachmentFormat = VK_FORMAT_D32_SFLOAT;
-
-		if (!ImGui_ImplVulkan_Init(&info))
-			WJ_LOG_FATAL("ImGui_ImplVulkan_Init failed");
-
-		ImGui_ImplVulkan_SetMinImageCount(m_impl->swapchain->imageCount());
-	}
-	void VulkanRHIDevice::shutDownImgui()
-	{
-		vkQueueWaitIdle(m_impl->device->graphics().handle);
-		ImGui_ImplVulkan_Shutdown();
-	}
-	void VulkanRHIDevice::newFrameImgui()
-	{
-		ImGui_ImplVulkan_NewFrame();
-	}
-	void VulkanRHIDevice::renderImgui(std::uint32_t frameIndex)
-	{
-		ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), m_impl->commandLists[frameIndex]->getCommandBuffer());
+		return *m_impl->debugUI;
 	}
 }
 namespace RHI{

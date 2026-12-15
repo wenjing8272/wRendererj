@@ -1,5 +1,6 @@
 #include"UI.h"
 #include"RHIDevice.h"
+#include"RHIDebugUI.h"
 #include"imgui.h"
 #include"imgui_impl_glfw.h"
 #include"WindowManager.h"
@@ -105,20 +106,21 @@ namespace UI{
 
         m_impl->device = &device;
         m_impl->window = &window;
-        device.initImgui();
+        device.getDebugUI().initImgui();
 
         m_impl->isInitImgui = true;
     }
 
     void UI::newFrame()
     {
-        m_impl->device->newFrameImgui();
+        m_impl->device->getDebugUI().newFrameImgui();
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
     }
 
     void UI::draw(float deltaT)
     {
+        if (!m_impl->isInitImgui)return;
         auto& impl = *m_impl;
         impl.smoothDt = impl.smoothDt <= 0.0f ? deltaT : impl.smoothDt * 0.9f + deltaT * 0.1f;
         const float fps = 1.0f / impl.smoothDt;
@@ -201,13 +203,14 @@ namespace UI{
     }
     void UI::renderUI(std::uint32_t frameIndex)
     {
-        m_impl->device->renderImgui(frameIndex);
+        if (!m_impl->isInitImgui)return;
+        m_impl->device->getDebugUI().renderImgui(frameIndex);
     }
     UI::~UI()
     {
         WJ_LOG_INFO("dwstroy UI");
-
-        m_impl->device->shutDownImgui();
+        if (!m_impl->isInitImgui)return;
+        m_impl->device->getDebugUI().shutDownImgui();
         ImGui_ImplGlfw_Shutdown();
         ImGui::DestroyContext();
         m_impl->isInitImgui = false;

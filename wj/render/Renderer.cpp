@@ -202,7 +202,7 @@ namespace Render {
 
 		m_impl->swapchainDirty = false;
 	}
-	void Renderer::render(const Scene::SceneManager& scene, const Scene::Camera& camera,const UI::UI& ui)
+	void Renderer::render(const Scene::SceneManager& scene, const Scene::Camera& camera,UI::UI& ui)
 	{
 		if (scene.getVersion() != m_impl->sceneVersion)
 		{
@@ -236,8 +236,8 @@ namespace Render {
 				pass->execute(*frame->commandList, frame->frameIndex, scene);
 			}
 		}
-
-		m_impl->device->renderImgui(frame->frameIndex);
+		ui.renderUI(frame->frameIndex);
+		
 		frame->commandList->endRendering(frame->backBuffer);
 
 		if (!m_impl->device->endFrame())

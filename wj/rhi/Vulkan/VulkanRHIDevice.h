@@ -43,10 +43,7 @@ namespace RHI::Vulkan {
 		void resize(std::uint32_t width, std::uint32_t height) override;
 		void waitIdle() override;
 
-		void initImgui()override;
-		void shutDownImgui()override;
-		void newFrameImgui()override;
-		void renderImgui(std::uint32_t frameIndex)override;
+		RHI::RHIDebugUI& getDebugUI()override;
 
 	private:
 		struct Impl;

@@ -12,11 +12,13 @@ add_library(RHI STATIC
     Vulkan/VulkanRHIPipelineCache.cpp
     Vulkan/VulkanRHIUpload.cpp
     Vulkan/VulkanRHIDeferredDeleter.cpp
+    Vulkan/VulkanRHIDebugUI.cpp
     include/RHIDevice.h
     include/RHICommandList.h
     include/RHITypes.h
     include/DescriptorLayout.h
     include/RHIResource.h
+    include/RHIDebugUI.h
     ${PROJECT_SOURCE_DIR}/external/imgui/backends/imgui_impl_vulkan.cpp
 )
 

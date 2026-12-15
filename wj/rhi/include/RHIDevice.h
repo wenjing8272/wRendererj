@@ -10,6 +10,8 @@
 
 namespace RHI {
 
+	class RHIDebugUI;
+
 	class RHICommandList;
 
 	// beginFrame 返回的一帧，仅在 beginFrame 到 endFrame 之间有效。
@@ -21,7 +23,7 @@ namespace RHI {
 		Extent2D extent{};                     // 本帧渲染目标的实际尺寸
 	};
 
-	// RHI 设备接口。所有方法只允许在渲染线程调用。
+	// RHI 设备接口
 	class RHIDevice
 	{
 	public:
@@ -73,10 +75,7 @@ namespace RHI {
 		virtual void resize(std::uint32_t width, std::uint32_t height) = 0;
 		virtual void waitIdle() = 0;
 
-		virtual void initImgui() = 0;
-		virtual void shutDownImgui() = 0;
-		virtual void newFrameImgui() = 0;
-		virtual void renderImgui(std::uint32_t frameIndex) = 0;
+		virtual RHIDebugUI& getDebugUI() = 0;
 	protected:
 		RHIDevice() = default;
 	};
