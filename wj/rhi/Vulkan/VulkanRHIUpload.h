@@ -17,9 +17,9 @@ namespace RHI::Vulkan {
 		VulkanRHIUpload& operator=(VulkanRHIUpload&& otherUpload) = delete;
 
 		void uploadBuffer(BufferHandle srcBuffer, BufferHandle dstBuffer, VkDeviceSize bufferSize);
-		// 把数据写进 host-visible buffer（map 后 memcpy）
+		// Writes data into a host-visible buffer (memcpy into the mapped memory)
 		void updateBuffer(BufferHandle handle, const void* data, VkDeviceSize size);
-		// 同步上传：内部建 staging buffer，上传完成后立即退役
+		// Synchronous upload: creates a staging buffer internally and retires it as soon as the upload completes
 		void uploadTexture(TextureHandle handle, const void* data, std::uint64_t size,
 			std::uint32_t mip, std::uint32_t layer);
 	private:

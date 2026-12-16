@@ -9,7 +9,7 @@ namespace Platform {
 		double y{ 0.0 };
 	};
 
-	// 集中管理键盘/鼠标/窗口事件回调，WindowManager 只负责窗口生命周期。
+	// Centralizes keyboard/mouse/window event callbacks; WindowManager only handles window lifetime.
 	class Input
 	{
 	public:
@@ -22,7 +22,7 @@ namespace Platform {
 		bool isKeyPressed(int key) const;
 		bool isMouseButtonPressed(int button) const;
 		CursorPosition getCursorPosition() const;
-		// 取走"帧缓冲尺寸已变化"标志（读后清零）
+		// Consumes the "framebuffer resized" flag (cleared after reading)
 		bool consumeFramebufferResized();
 
 

@@ -14,21 +14,26 @@ namespace RHI::Vulkan{
     {
         std::uint64_t finishedValue{0};
         vkGetSemaphoreCounterValue(device, semaphore, &finishedValue);
+
+        // Scope the lock so it is released before running the destroy callbacks: destroying an object
+        // may push its resources back into the deferred deletion queue from its destructor, causing deadlock
         {
-        std::lock_guard<std::mutex> guard{m_mutex};
-        while(!m_deferredDeletions.empty() && m_deferredDeletions.front().wait <= finishedValue)
-        {
-            m_ready.push_back(std::move(m_deferredDeletions.front()));
-            m_deferredDeletions.pop_front();
+            std::lock_guard<std::mutex> guard{m_mutex};
+            while(!m_deferredDeletions.empty() && m_deferredDeletions.front().wait <= finishedValue)
+            {
+                m_ready.push_back(std::move(m_deferredDeletions.front()));
+                m_deferredDeletions.pop_front();
+            }
         }
+
+        for(auto& i:m_ready)
+        {
+            i.deleter();
+        }
+        m_ready.clear();
     }
 
-    for(auto& i:m_ready)
-    {
-        i.deleter();
-    }
-    m_ready.clear();
-    }
+    // Flush all resources still in the queue at shutdown
     void VulkanRHIDeferredDeleter::flushAll()
     {
         for(auto& i:m_deferredDeletions)

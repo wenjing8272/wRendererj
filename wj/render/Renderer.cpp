@@ -39,6 +39,9 @@ namespace Render {
 		bool swapchainDirty = false;
 
 		void rebuildGeometry(const Scene::SceneManager& scene);
+
+		std::uint32_t width;
+		std::uint32_t height;
 	};
 	Renderer::Impl::~Impl()
 	{
@@ -167,6 +170,9 @@ namespace Render {
 		{
 			pass->resize(width, height);
 		}
+
+		m_impl->width = width;
+		m_impl->height = height;
 	}
 	Renderer::~Renderer()
 	{
@@ -179,6 +185,12 @@ namespace Render {
 	}
 	void Renderer::resize(std::uint32_t width, std::uint32_t height)
 	{
+
+		// Skip recreation if the size hasn't changed
+		if (m_impl->width == width && m_impl->height == height) {
+			m_impl->swapchainDirty = false;
+			return;
+		}
 		m_impl->device->resize(width, height);
 
 		for (auto& depthTexture : m_impl->depthTextures)
@@ -199,7 +211,8 @@ namespace Render {
 				pass->resize(width, height);
 			}
 		}
-
+		m_impl->width = width;
+		m_impl->height = height;
 		m_impl->swapchainDirty = false;
 	}
 	void Renderer::render(const Scene::SceneManager& scene, const Scene::Camera& camera,UI::UI& ui)
@@ -223,6 +236,14 @@ namespace Render {
 			m_impl->swapchainDirty = true;
 			return;
 		}
+		if (frame->acquireResult == RHI::RHIResult::Suboptimal)
+		{
+			m_impl->swapchainDirty = true;
+		}
+		else if(frame->acquireResult == RHI::RHIResult::Error)
+		{
+			WJ_LOG_FATAL("acquire error");
+		}
 
 		const auto& ubo = camera.getUniformbuffer();
 		memcpy(m_impl->uniformBuffersMapped[frame->frameIndex], &ubo, sizeof(UniformBuffer));
@@ -240,7 +261,13 @@ namespace Render {
 		
 		frame->commandList->endRendering(frame->backBuffer);
 
-		if (!m_impl->device->endFrame())
+		const auto presentResult = m_impl->device->endFrame();
+
+		if (presentResult == RHI::RHIResult::Error)
+		{
+			WJ_LOG_FATAL("present error");
+		}
+		else if (presentResult == RHI::RHIResult::OutOfDate || presentResult == RHI::RHIResult::Suboptimal)
 		{
 			m_impl->swapchainDirty = true;
 		}

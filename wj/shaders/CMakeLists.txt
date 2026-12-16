@@ -1,5 +1,5 @@
-# 着色器编译目标，产物输出到 <build>/Shaders/
-# 查找 slangc（Vulkan SDK 自带）
+# Shader build target; outputs go to <build>/Shaders/
+# Locate slangc (bundled with the Vulkan SDK)
 find_program(SLANGC_EXECUTABLE
     NAMES slangc
     HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin"
@@ -39,7 +39,7 @@ function(add_slang_shaders TARGET_NAME)
     add_custom_target(${TARGET_NAME} ALL DEPENDS ${OUTPUTS})
 endfunction()
 
-# 公共着色器头文件（Common.h 等），C++ 侧与着色器共用
+# Shared shader headers (Common.h etc.), used by both C++ and shaders
 add_library(shaders_common INTERFACE)
 target_include_directories(shaders_common INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/Common

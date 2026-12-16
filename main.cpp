@@ -12,6 +12,8 @@
 
 #include<chrono>
 
+// Log guard: constructed first in main and destroyed last on normal exit,
+// so it still captures messages logged during shutdown.
 struct LoggerGuard {
 	explicit LoggerGuard(LogOptions& logOp)
 	{

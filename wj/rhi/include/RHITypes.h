@@ -20,7 +20,7 @@ namespace RHI {
 		std::uint32_t frameBufferWidth{ 0 };
 		std::uint32_t frameBufferHeight{ 0 };
 		const char* appName = "wRenderj";
-		// 窗口系统要求的实例扩展（GLFW 的 glfwGetRequiredInstanceExtensions 结果可直接填入）
+		// Instance extensions required by the window system (GLFW's glfwGetRequiredInstanceExtensions result can be passed directly)
 		std::vector<std::string> instanceExtensions;
 	};
 
@@ -313,23 +313,6 @@ namespace RHI {
 		Scissor
 	};
 
-	enum class RenderTarget
-	{
-		Swapchain,
-		GeneralImage
-	};
-
-	struct ColorAttachment
-	{
-		Format format{ Format::B8G8R8A8_SRGB };
-		bool blendEnable{ false };
-	};
-
-	struct DepthAttachment
-	{
-		Format format{ Format::D32_SFloat };
-	};
-
 	enum class ImageTiling
 	{
 		Optimal,
@@ -359,5 +342,47 @@ namespace RHI {
 		Texture3D,
 		TextureCube,
 		TextureCubeArray
+	};
+
+	enum class RHIResult :std::uint8_t {
+		Success,
+		Suboptimal,
+		OutOfDate,
+		Error
+	};
+
+	struct ColorAttachment
+	{
+		Format format{ Format::B8G8R8A8_SRGB };
+		bool blendEnable{ false };
+	};
+
+	struct DepthAttachment
+	{
+		Format format{ Format::D32_SFloat };
+	};
+
+	struct ColorClearValue
+	{
+		// R,G,B,A
+		float color[4] = { 0.0f,0.0f,0.0f,1.0f };
+	};
+
+	struct DepthClearValue
+	{
+		float depth = 1.0f;
+	};
+
+	enum class AttachmentLoadOp {
+		Load,
+		Clear,
+		DontCare,
+		None
+	};
+
+	enum class AttachmentStoreOp {
+		Store,
+		DontCare,
+		None
 	};
 }

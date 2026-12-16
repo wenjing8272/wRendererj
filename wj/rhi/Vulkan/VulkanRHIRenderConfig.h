@@ -7,7 +7,7 @@ namespace RHI::Vulkan {
 
 	class VulkanRHICommandList;
 
-	// 一帧的数据：同步对象由 VulkanRHIFrameSync 填，渲染目标和录制入口由设备侧填
+	// Per-frame data: sync objects are filled by VulkanRHIFrameSync, render target and recording entry by the device side
 	struct VulkanRHIFrame
 	{
 		std::uint32_t frameIndex{ 0 };
@@ -19,6 +19,8 @@ namespace RHI::Vulkan {
 
 		Area2D area{};
 		VulkanRHICommandList* commandList{ nullptr };
+
+		RHIResult acquireResult{ RHIResult::Success };
 	};
 	struct VulkanRHITransitionInformation
 	{

@@ -19,9 +19,9 @@ namespace RHI::Vulkan {
 		VulkanRHIFrameSync(VulkanRHIFrameSync&& otherFrameSync) = delete;
 		VulkanRHIFrameSync& operator=(VulkanRHIFrameSync&& otherFrameSync) = delete;
 		std::optional<VulkanRHIFrame> frameBegin(VulkanRHISwapchain& swapchain);
-		bool frameEnd(const VulkanRHIFrame& frame, VulkanRHISwapchain& swapchain);
+		RHIResult frameEnd(const VulkanRHIFrame& frame, VulkanRHISwapchain& swapchain);
 
-		// 已提交到图形队列的最大 timeline 值：此刻之前提交的 work 都 ≤ 这个值
+		// Largest timeline value submitted to the graphics queue: all previously submitted work is <= this value
 		std::uint64_t currentTimelineValue() const { return m_timeValue; }
 		VkSemaphore timelineSemaphore() const { return m_graphicsSemaphore; }
 	private:

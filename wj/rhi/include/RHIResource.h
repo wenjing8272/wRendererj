@@ -94,4 +94,25 @@ namespace RHI {
 		DepthAttachment depthAttachment{};
 		const char* debugName = "graphicsPipeline";
 	};
+
+	struct ColorRenderingAttachment
+	{
+		TextureHandle attachment{};
+		ColorClearValue clearValue{ 1.0f,1.0f,1.0f,1.0f };
+		AttachmentLoadOp loadOp{ AttachmentLoadOp::Load };
+		AttachmentStoreOp StoreOp{ AttachmentStoreOp::Store };
+	};
+
+	struct DepthRenderingAttachment
+	{
+		TextureHandle attachment{};
+		DepthClearValue clearValue{ 1.0f };
+		AttachmentLoadOp loadOp{ AttachmentLoadOp::Load };
+		AttachmentStoreOp StoreOp{ AttachmentStoreOp::Store };
+	};
+
+	struct RenderTarget {
+		ColorRenderingAttachment colorAttachment;
+		DepthRenderingAttachment depthAttachment;
+	};
 }

@@ -65,7 +65,7 @@ namespace RHI::Vulkan {
 		info.MinAllocationSize = 1024 * 1024;
 		info.CheckVkResultFn = checkVkResult;
 
-		// Color-only dynamic rendering pass: no depth attachment, so leave depthAttachmentFormat unset.
+		// ImGui draws inside the scene's dynamic rendering pass, which has a D32_SFLOAT depth attachment.
 		info.PipelineInfoMain.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
 		info.PipelineInfoMain.PipelineRenderingCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
 		info.PipelineInfoMain.PipelineRenderingCreateInfo.colorAttachmentCount = 1;

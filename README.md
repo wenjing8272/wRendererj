@@ -36,8 +36,6 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build
 ```
 
-也可以用 `CMakePresets.json`：VS 2022 直接“打开文件夹”，选择 `x64-debug`，产物在 `out/build/x64-debug/`。
-
 构建过程会自动：
 1. 用 `slangc` 编译 `wj/shaders/*.slang` → `build/Shaders/*.spv`
 2. 生成着色器反射数据 `Common.json`
@@ -50,7 +48,8 @@ cd build
 ./wRendererj.exe
 ```
 
-从 `build/` 目录运行（着色器和资产使用相对路径）。WASD 移动相机。
+## 输入
+	WASD 移动相机
 
 ## 目录结构
 
@@ -66,13 +65,13 @@ wRendererj/
 │  │  ├─ include/        # 对外接口（PUBLIC）：RHITypes / RHIResource / RHIDevice / RHICommandList / DescriptorLayout
 │  │  └─ Vulkan/         # 后端实现（PRIVATE）：VulkanRHIDevice / Context / Swapchain / FrameSync / ResourcesPool / Upload / PipelineCache / DeferredDeleter
 │  ├─ scene/             # Camera、SceneManager（glTF 加载）
-│  ├─ render/            # 渲染逻辑入口（目前的渲染逻辑都在main.cpp）
+│  ├─ render/            # 渲染逻辑
 │  └─ shaders/           # Slang 源文件
 ├─ Asset/                # DamagedHelmet、Sponza
 └─ docs/                 # 设计文档、开发日志
 ```
 
-构建注意：`find_package(Vulkan)` 必须放在顶层 CMakeLists —— 在子目录里创建的导入 target 只对该目录可见。
+构建注意：`find_package(Vulkan)` 必须放在顶层 CMakeLists —— 在子目录里创建的导入 target 只对该目录可见
 
 ## 文档
 

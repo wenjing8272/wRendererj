@@ -78,10 +78,11 @@ namespace RHI::Vulkan {
 		}
 		// Acquire the next swapchain image, signaling the current frame's
 		// image-available semaphore.
-		// If the result is not VK_SUCCESS, the swapchain must be recreated:
-		// return std::nullopt immediately.
+		// OutOfDate means the swapchain is stale: return std::nullopt so the
+		// caller recreates it. Suboptimal / Error are carried in the frame.
 		std::uint32_t imageIndex{ 0 };
-		if (swapchain.acquire(slot.acquired, imageIndex) != VulkanRHISwapchain::AcquireResult::Success)
+		const auto result = swapchain.acquire(slot.acquired, imageIndex);
+		if (result == RHIResult::OutOfDate)
 		{
 			return std::nullopt;
 		}
@@ -91,10 +92,11 @@ namespace RHI::Vulkan {
 			.imageIndex = imageIndex,
 			.signalValue = ++m_timeValue,
 			.imageAvailable = slot.acquired,
-			.renderFinished = swapchain.renderFinished(imageIndex)
+			.renderFinished = swapchain.renderFinished(imageIndex),
+			.acquireResult = result
 		};
 	}
-	bool VulkanRHIFrameSync::frameEnd(const VulkanRHIFrame& frame, VulkanRHISwapchain& swapchain)
+	RHIResult VulkanRHIFrameSync::frameEnd(const VulkanRHIFrame& frame, VulkanRHISwapchain& swapchain)
 	{
 		// Waiting on the image-available semaphore ensures the presentation engine has finished using the image.
 		VkSemaphoreSubmitInfo waitInfo{};
@@ -130,16 +132,24 @@ namespace RHI::Vulkan {
 		submitInfo.signalSemaphoreInfoCount = static_cast<std::uint32_t>(submitInfos.size());
 		submitInfo.pSignalSemaphoreInfos = submitInfos.data();
 
-		// If vkQueueSubmit2 does not return VK_SUCCESS, the commands were never submitted to the GPU and none of the configured
-  		// signal operations will be executed. Simply return false and recreate the swapchain on the next frame.
+		// If vkQueueSubmit2 does not return VK_SUCCESS, the commands were never
+		// submitted to the GPU and none of the signal operations will be executed.
+		// DEVICE_LOST / OUT_OF_HOST_MEMORY return Error; anything else is treated
+		// as OutOfDate to recreate the swapchain on the next frame.
 
-		if(vkQueueSubmit2(m_graphicsQueue,1, &submitInfo, VK_NULL_HANDLE) != VK_SUCCESS)
+		const auto submitResult = vkQueueSubmit2(m_graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE);
+
+		if(submitResult == VK_ERROR_DEVICE_LOST || submitResult == VK_ERROR_OUT_OF_HOST_MEMORY)
 		{
-			return false;
+			return RHIResult::Error;
+		}
+		else if(submitResult != VK_SUCCESS)
+		{
+			return RHIResult::OutOfDate;
 		}
 		//Set retire value after submit success
 		m_imageAvailableSemaphores[m_frameIndex].retire = m_timeValue;
-		const bool presented = swapchain.present(frame.imageIndex,m_graphicsQueue);
+		const auto presented = swapchain.present(frame.imageIndex,m_graphicsQueue);
 
 		m_frameIndex = (m_frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
 

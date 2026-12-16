@@ -134,7 +134,7 @@ namespace RHI::Vulkan {
 		seed ^= value + 0x9e3779b97f4a7c15 + (seed << 6) + (seed >> 2);
 	}
 
-	// 句柄记录是否有效：槽位在范围内、存活、且 generation 与句柄一致
+	// Checks whether a handle entry is valid: slot in range, alive, and generation matches the handle
 	template<class Handle, class Record>
 	inline bool handleIsValid(const std::vector<Record>& records, Handle handle)
 	{

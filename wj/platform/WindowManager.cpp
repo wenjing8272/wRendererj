@@ -33,7 +33,7 @@ namespace Platform {
 		{
 			WJ_LOG_FATAL("Failed to create GLFW window");
 		}
-		// 输入回调统一交给 Input 管理
+		// Input callbacks are handled by Input
 		m_input = std::make_unique<Input>(m_window);
 	}
 	const RHI::NativeResources WindowManager::getNativeResources() const

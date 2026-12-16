@@ -76,13 +76,13 @@ void LogSystem::init(const LogOptions& options)
     m_logger->set_level(options.level);
     m_logger->flush_on(spdlog::level::err);
 
-    // 同步 fatal logger，和主 logger 共用 sink
+    // Synchronous fatal logger, sharing sinks with the main logger
     m_fatalLogger = std::make_shared<spdlog::logger>(
         "MiniRendering_fatal", sinks.begin(), sinks.end());
     m_fatalLogger->set_level(spdlog::level::trace);
 
     spdlog::register_logger(m_logger);
-    spdlog::set_default_logger(m_logger);   // 让 SPDLOG_* 宏也走这里
+    spdlog::set_default_logger(m_logger);   // Route SPDLOG_* macros through this logger too
     spdlog::set_error_handler([](const std::string& msg) {
         std::fprintf(stderr, "spdlog error: %s\n", msg.c_str());
         });

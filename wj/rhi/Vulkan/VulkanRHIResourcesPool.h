@@ -40,7 +40,7 @@ namespace RHI::Vulkan {
 		std::uint32_t numLayer{ 1 };
 		bool alive{ false };
 		std::uint32_t generation{ UINT32_MAX };
-		// false 表示图像由外部持有（如交换链图像），池只记录句柄，不负责销毁
+		// false means the image is externally owned (e.g. swapchain images); the pool only tracks the handle
 		bool ownsImage{ true };
 	};
 
@@ -77,14 +77,14 @@ namespace RHI::Vulkan {
 		TextureResource getTextureResource(TextureHandle textureHandle)const;
 
 		void* getMapped(BufferHandle bufferHandle);
-		// retireValue：GPU 时间线上该资源最后一次被使用的那一帧的 signal 值。
-		// 立即让句柄失效，实际销毁延迟到时间线越过该值。
+		// retireValue: signal value of the last frame on the GPU timeline that uses this resource.
+		// Invalidates the handle immediately; actual destruction is deferred until the timeline passes this value.
 		void destroyBuffer(BufferHandle bufferHandle, std::uint64_t retireValue);
 		void destroyTexture(TextureHandle textureHandle, std::uint64_t retireValue);
 		void destroySampler(SamplerHandle samplerHandle, std::uint64_t retireValue);
 
-		// 注册外部持有的图像（如交换链图像）：只建句柄，不参与创建/销毁。
-		// 交换链重建时先 unregister，再注册新图像。
+		// Registers an externally owned image (e.g. swapchain image): creates a handle only, does not create/destroy it.
+		// On swapchain recreation, unregister first, then register the new images.
 		TextureHandle registerExternalTexture(VkImage image, VkImageView imageView);
 		void unregisterExternalTexture(TextureHandle textureHandle);
 
@@ -104,7 +104,7 @@ namespace RHI::Vulkan {
 		VmaAllocator m_allocator{ VK_NULL_HANDLE };
 		VulkanRHIDeferredDeleter* m_deferredDeleter{ nullptr };
 
-		// device-local 资源由 graphics 与 transfer 两个族共享；同族时退回 EXCLUSIVE
+		// device-local resources are shared between the graphics and transfer families; fall back to EXCLUSIVE when same family
 		std::uint32_t m_families[2]{ 0, 0 };
 		bool m_concurrent{ false };
 

@@ -39,7 +39,7 @@ public:
         const spdlog::source_loc sloc{
             loc.file_name(), static_cast<int>(loc.line()), loc.function_name() };
 
-        // fatal 走同步 logger，保证消息在 throw 前真正写进 sink
+        // fatal uses the synchronous logger so the message reaches the sink before the throw
         if (level == LogLevel::fatal)
         {
             const std::string message =
@@ -67,8 +67,8 @@ public:
 private:
     static spdlog::level::level_enum toSpdlog(LogLevel level) noexcept;
 
-    static std::shared_ptr<spdlog::logger> m_logger;       // 主 logger，可异步
-    static std::shared_ptr<spdlog::logger> m_fatalLogger;  // 同步，仅 fatal 用
+    static std::shared_ptr<spdlog::logger> m_logger;       // main logger, may be async
+    static std::shared_ptr<spdlog::logger> m_fatalLogger;  // synchronous, used only for fatal
 };
 
 
@@ -89,5 +89,5 @@ private:
 
 #define WJ_LOG_WARN(...)  WJ_LOG(::LogLevel::warn, __VA_ARGS__)
 #define WJ_LOG_ERROR(...) WJ_LOG(::LogLevel::error, __VA_ARGS__)
-// fatal 会记录日志并抛出 std::runtime_error；不要在析构函数或 noexcept 上下文中调用。
+// fatal logs the message and throws std::runtime_error; do not call it from destructors or noexcept contexts
 #define WJ_LOG_FATAL(...) WJ_LOG(::LogLevel::fatal, __VA_ARGS__)

@@ -24,7 +24,7 @@ namespace RHI::Vulkan {
 		~VulkanRHIPipelineCache();
 
 		PipelineHandle createGraphicsPipeline(const GraphicsPipeline& graphicsPipeline);
-		// 句柄立即失效，VkPipeline 延迟到时间线越过 retireValue 再销毁
+		// The handle is invalidated immediately; the VkPipeline is destroyed once the timeline passes retireValue
 		void destroyPipeline(PipelineHandle pipelineHandle, std::uint64_t retireValue);
 
 		bool pipelineIsValid(PipelineHandle pipelineHandle);

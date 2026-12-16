@@ -85,7 +85,7 @@ namespace RHI::Vulkan {
 	//Acquire the image → the presentation engine signals imageAvailable → your queue waits on it before rendering
 	// @param imageAvailable the semaphore for the current frame's image-acquire
 	// @param imageIndex vkAcquireNextImageKHR returns the index of the acquired swapchain image via pImageIndex.
-	VulkanRHISwapchain::AcquireResult VulkanRHISwapchain::acquire(VkSemaphore imageAvailable,std::uint32_t& imageIndex) const {
+	RHIResult VulkanRHISwapchain::acquire(VkSemaphore imageAvailable,std::uint32_t& imageIndex) const {
 
 		const auto result = vkAcquireNextImageKHR(m_device->get(),
 												  m_swapchain.swapchain,
@@ -94,19 +94,25 @@ namespace RHI::Vulkan {
 												  VK_NULL_HANDLE,
 												  &imageIndex);
 
-		//If result if VK_SUCCESS or VK_SUBOPTIMAL_KHR return AcquireResult::Success,
-		//for any other result return AcquireResult::OutOfDate.
 		//Since timeout is set to UINT64_MAX, VK_TIMEOUT is practically impossible.
-		if (result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR) {
-			return AcquireResult::Success;
+		if (result == VK_SUCCESS) {
+			return RHIResult::Success;
 		}
-		return AcquireResult::OutOfDate;
+		else if (result == VK_SUBOPTIMAL_KHR)
+		{
+			return RHIResult::Suboptimal;
+		}
+		else if(result == VK_ERROR_DEVICE_LOST || result == VK_ERROR_OUT_OF_HOST_MEMORY)
+		{
+			return RHIResult::Error;
+		}
+		return RHIResult::OutOfDate;
 	}
 
 	//
 	// @param imageIndex  Index into the swapchain images.
 	// @param queue present queue
-	bool VulkanRHISwapchain::present(std::uint32_t imageIndex,VkQueue queue) const {
+	RHIResult VulkanRHISwapchain::present(std::uint32_t imageIndex,VkQueue queue) const {
 		VkSemaphore renderFinished = m_renderFinished[imageIndex];
 		VkPresentInfoKHR presentInfo{};
 		presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
@@ -116,6 +122,18 @@ namespace RHI::Vulkan {
 		presentInfo.waitSemaphoreCount = 1;
 		presentInfo.pWaitSemaphores = &renderFinished;
 		const auto result = vkQueuePresentKHR(queue, &presentInfo);
-		return result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR;
+		if (result == VK_SUCCESS)
+		{
+			return RHIResult::Success;
+		}
+		else if (result == VK_SUBOPTIMAL_KHR)
+		{
+			return RHIResult::Suboptimal;
+		}
+		else if(result == VK_ERROR_DEVICE_LOST || result == VK_ERROR_OUT_OF_HOST_MEMORY)
+		{
+			return RHIResult::Error;
+		}
+		return RHIResult::OutOfDate;
 	}
 }

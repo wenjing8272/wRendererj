@@ -140,7 +140,7 @@ namespace RHI::Vulkan {
 		}
 		updateBuffer(stagingHandle, data, size);
 		copyBufferToImage(stagingHandle, handle, resourcesPool->getTextureResource(handle));
-		// 上传已在 transfer 队列上等待完成，staging 可以立即退役
+		// The upload already blocked on the transfer queue, so the staging buffer can be retired immediately
 		resourcesPool->destroyBuffer(stagingHandle, 0);
 	}
 
@@ -155,7 +155,7 @@ namespace RHI::Vulkan {
 		{
 			return false;
 		}
-		// 上传路径只支持单 mip：buffer 中没有为各 mip 约定偏移，多 mip 会把未写入的层标成可采样。
+		// This upload path only supports a single mip: the buffer has no per-mip offsets, so multiple mips would mark unwritten layers as sampleable.
 		if (texture.numMip != 1)
 		{
 			WJ_LOG_FATAL("copyBufferToImage: only single-mip uploads are supported (numMip = {})", texture.numMip);

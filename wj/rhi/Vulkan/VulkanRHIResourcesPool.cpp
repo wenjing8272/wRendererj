@@ -176,7 +176,7 @@ namespace RHI::Vulkan {
 		}
 		for (auto& image : m_images)
 		{
-			// 外部图像（交换链）的 VkImage/VkImageView 由 Swapchain 销毁，这里只跳过
+			// External images (swapchain) have their VkImage/VkImageView destroyed by Swapchain; skip them here
 			if (!image.ownsImage) continue;
 			if (image.image != VK_NULL_HANDLE)
 			{
@@ -395,7 +395,7 @@ namespace RHI::Vulkan {
 		if (!isBufferValid(bufferHandle))return;
 		auto& buffer = m_buffers[bufferHandle.index];
 
-		// 将Vulkan支援移到删除队列，将Buffer池内的位置空出来
+		// Move the Vulkan resource to the deferred deletion queue to free its slot in the buffer pool
 		const VkBuffer vkBuffer = buffer.buffer;
 		const VmaAllocation allocation = buffer.allocation;
 		buffer.alive = false;
@@ -403,7 +403,7 @@ namespace RHI::Vulkan {
 		buffer.allocation = VK_NULL_HANDLE;
 		buffer.mapped = nullptr;
 
-		// 配置资源销毁的回调函数
+		// Set up the resource destroy callback
 		m_deferredDeleter->push(retireValue, [allocator = m_allocator, vkBuffer, allocation]() {
 			vmaDestroyBuffer(allocator, vkBuffer, allocation);
 		});
@@ -412,7 +412,7 @@ namespace RHI::Vulkan {
 	void VulkanRHIResourcesPool::destroyTexture(TextureHandle textureHandle, std::uint64_t retireValue)
 	{
 		if (!isTextureValid(textureHandle))return;
-		// 外部图像只注销句柄，销毁由持有者负责
+		// For external images only the handle is unregistered; the owner is responsible for destruction
 		if (!m_images[textureHandle.index].ownsImage)
 		{
 			unregisterExternalTexture(textureHandle);

@@ -4,8 +4,8 @@
 #include <memory>
 
 namespace RHI::Vulkan {
-	// Vulkan 后端。构造后拥有实例、设备、交换链和帧同步对象；
-	// InitResource::instanceExtensions 必须包含窗口系统要求的实例扩展。
+	// Vulkan backend. After construction it owns the instance, device, swapchain and frame sync objects;
+	// InitResource::instanceExtensions must include the instance extensions required by the window system.
 	class VulkanRHIDevice final : public RHIDevice
 	{
 	public:
@@ -38,7 +38,7 @@ namespace RHI::Vulkan {
 										SamplerHandle sampler, BufferHandle materialBuffer) override;
 
 		std::optional<RHIFrame> beginFrame() override;
-		bool endFrame() override;
+		RHIResult endFrame() override;
 		Format getBackBufferFormat() const override;
 		void resize(std::uint32_t width, std::uint32_t height) override;
 		void waitIdle() override;

@@ -1,5 +1,5 @@
-# Vulkan 及第三方库在根 external/ 中定义，这里只链接
-# RHI 为模块库，由顶层 CMakeLists.txt 里的主程序链接
+# Vulkan and third-party libs are defined in the root external/, only linked here
+# RHI is a static library linked by the main executable in the root CMakeLists.txt
 add_library(RHI STATIC
     Vulkan/VulkanRHICommon.cpp
     Vulkan/VulkanRHIVMAImpl.cpp
@@ -22,7 +22,7 @@ add_library(RHI STATIC
     ${PROJECT_SOURCE_DIR}/external/imgui/backends/imgui_impl_vulkan.cpp
 )
 
-# include/ 放对外接口
+# include/ holds the public interface
 target_include_directories(RHI
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -31,7 +31,7 @@ target_include_directories(RHI
         ${PROJECT_SOURCE_DIR}/external/imgui/backends/imgui_impl_vulkan.h 
 )
 
-# Vulkan 相关库只被 RHI 内部实现使用
+# Vulkan-related libs are used only inside the RHI implementation
 target_link_libraries(RHI
     PUBLIC
         Core

@@ -17,10 +17,6 @@ namespace RHI::Vulkan {
 	// let the old one be destroyed.
 	class VulkanRHISwapchain {
 	public:
-		enum class AcquireResult{
-			Success,
-			OutOfDate
-		};
 
 		VulkanRHISwapchain(const VulkanRHIDeviceContext& device,
 			std::optional<Extent2D> desiredExtent = std::nullopt,
@@ -42,8 +38,8 @@ namespace RHI::Vulkan {
 		VkImageView view(std::uint32_t index) const { return m_views[index]; }
 		VkSemaphore renderFinished(std::uint32_t index) const { return m_renderFinished[index]; }
 
-		AcquireResult acquire(VkSemaphore imageAvailable, std::uint32_t& imageIndex) const;
-		bool present(std::uint32_t imageIndex,VkQueue queue) const;
+		RHIResult acquire(VkSemaphore imageAvailable, std::uint32_t& imageIndex) const;
+		RHIResult present(std::uint32_t imageIndex,VkQueue queue) const;
 
 	private:
 		void destroy();

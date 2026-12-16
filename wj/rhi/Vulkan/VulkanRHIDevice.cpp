@@ -59,7 +59,7 @@ namespace RHI::Vulkan {
 
 		std::vector<TextureHandle> backTextureHandle;
 
-		// beginFrame 到 endFrame 之间的帧数据，endFrame 用它提交。
+		// Frame data between beginFrame and endFrame; endFrame submits it.
 		std::optional<VulkanRHIFrame> currentFrame;
 
 		std::unique_ptr<RHIDebugUI> debugUI = nullptr;
@@ -270,10 +270,11 @@ namespace RHI::Vulkan {
 			.commandList = frame->commandList,
 			.backBuffer = m_impl->backTextureHandle[frame->imageIndex],
 			.frameIndex = frame->frameIndex,
+			.acquireResult = frame->acquireResult,
 			.extent = frame->area.extent
 		};
 	}
-	bool VulkanRHIDevice::endFrame()
+	RHIResult VulkanRHIDevice::endFrame()
 	{
 		// Recording must be closed before submit.
 		VulkanRHIFrame frame = *m_impl->currentFrame;

@@ -155,7 +155,7 @@ namespace RHI::Vulkan {
 			hasViewport |= state == DynamicState::Viewport;
 			hasScissor |= state == DynamicState::Scissor;
 		}
-		// viewportState 不提供静态 viewport/scissor，缺对应动态状态时管线创建非法。
+		// viewportState provides no static viewport/scissor; the pipeline is invalid without the matching dynamic states.
 		if (!hasViewport || !hasScissor)
 		{
 			WJ_LOG_FATAL("graphics pipeline requires dynamic viewport and scissor");

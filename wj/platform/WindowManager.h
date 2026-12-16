@@ -20,7 +20,7 @@ namespace Platform {
 		WindowManager(WindowManager&& otherWindowManager) = delete;
 		WindowManager& operator=(WindowManager&& otherWindowManager) = delete;
 
-		// 初始化窗口，传递给 Vulkan 的原生资源和扩展列表必须在窗口创建之后才能获取
+		// Creates the window; the native handles and extension list passed to Vulkan are only available after creation
 		void createWindow();
 		const RHI::NativeResources getNativeResources() const;
 		const std::vector<std::string> getRequiredInstanceExtensions() const;
