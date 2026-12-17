@@ -36,8 +36,8 @@ namespace RHI {
 		virtual void drawIndex(std::uint32_t indexCount, std::uint32_t instanceCount, std::uint32_t firstIndex, std::uint32_t vertexOffset, std::uint32_t firstInstance) = 0;
 		
 		// Ends recording a pass; call once after all recording for the pass is done
-		virtual void endRendering(TextureHandle colorTexture) = 0;
+		virtual void endRendering() = 0;
 
-		virtual void transitionLayout(TextureHandle handle,Layout srcLayout,Layout dstLayout) = 0;
+		virtual void transitionImageLayout(TextureHandle handle,MemoryBarrier barrier) = 0;
 	};
 }

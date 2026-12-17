@@ -13,7 +13,7 @@
     main.cpp
 
 ## 2026-12-17 ~ ---  
-- [ ] 优化，RHICommandList接口（12 - 17，现有接口并没有提供布局转换）
+- [x] 优化，RHICommandList接口（12 - 17，现有接口并没有提供布局转换）
 - [ ] 提高VulkanRHIResourcesPool里面的创建资源，删除资源的线程安全性
 - [ ] 纹理的多mip上传
 - [ ] 增加渲染效果（PBR，ShadowMap)

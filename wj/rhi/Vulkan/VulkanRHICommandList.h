@@ -1,6 +1,5 @@
 #pragma once
 #include"RHICommandList.h"
-#include"VulkanRHIRenderConfig.h"
 
 #include"vulkan/vulkan.h"
 
@@ -35,15 +34,12 @@ namespace RHI::Vulkan {
 		void draw(std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance)override;
 		void drawIndex(std::uint32_t indexCount, std::uint32_t instanceCount, std::uint32_t firstIndex, std::uint32_t vertexOffset, std::uint32_t firstInstance)override;
 		void pushConstants(const void* pushConstant, ShaderStage stage, std::uint32_t offset, std::uint32_t size)override;
-		void endRendering(TextureHandle colorTexture)override;
+		void endRendering()override;
 
-		void transitionLayout(TextureHandle handle, Layout srcLayout, Layout dstLayout) override;
+		void transitionImageLayout(TextureHandle handle, MemoryBarrier barrier) override;
 
 		VkCommandBuffer getCommandBuffer();
 	private:
-		void beginRendering(VkImage image, VkImageView imageView, Area2D renderArea, TextureHandle depthTexture);
-		void endRendering(VkImage image);
-		void transitionImage(VkImage image, const VulkanRHITransitionInformation& transInfo);
 
 		struct Impl;
 		std::unique_ptr<Impl> m_impl = nullptr;

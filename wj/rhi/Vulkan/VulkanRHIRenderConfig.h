@@ -22,14 +22,4 @@ namespace RHI::Vulkan {
 
 		RHIResult acquireResult{ RHIResult::Success };
 	};
-	struct VulkanRHITransitionInformation
-	{
-		VkImageLayout oldLayout{ VK_IMAGE_LAYOUT_UNDEFINED };
-		VkImageLayout newLayout{ VK_IMAGE_LAYOUT_UNDEFINED };
-		VkAccessFlags srcAccessMask{};
-		VkAccessFlags dstAccessMask{};
-		VkPipelineStageFlags srcPipelineMask{};
-		VkPipelineStageFlags dstPipelineMask{};
-		VkImageAspectFlags accessFlags{ VK_IMAGE_ASPECT_COLOR_BIT };
-	};
 }

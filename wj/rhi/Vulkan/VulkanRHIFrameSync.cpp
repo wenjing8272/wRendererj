@@ -102,6 +102,8 @@ namespace RHI::Vulkan {
 		VkSemaphoreSubmitInfo waitInfo{};
 		waitInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
 		waitInfo.semaphore = frame.imageAvailable;
+		// Wait only at the point where the swapchain really needs to be written;
+		// stages before it can execute as usual.
 		waitInfo.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
 
 		// Submit the frame's command buffer.
@@ -117,10 +119,12 @@ namespace RHI::Vulkan {
 		signalTimelineInfo.value = frame.signalValue;
 		signalTimelineInfo.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
 
+		// Wait for rendering to finish before presenting
 		VkSemaphoreSubmitInfo signalPresentInfo{};
 		signalPresentInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
 		signalPresentInfo.semaphore = frame.renderFinished;
-		signalPresentInfo.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+		// Signal the render-finished semaphore once color attachment output completes
+		signalPresentInfo.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
 
 		std::array<VkSemaphoreSubmitInfo, 2> submitInfos{  signalTimelineInfo, signalPresentInfo };
 		VkSubmitInfo2 submitInfo{};

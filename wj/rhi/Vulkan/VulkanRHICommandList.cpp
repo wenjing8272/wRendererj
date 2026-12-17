@@ -56,33 +56,15 @@ namespace RHI::Vulkan {
 
 	void VulkanRHICommandList::beginRendering(TextureHandle colorTexture, Area2D renderArea, TextureHandle depthTexture)
 	{
-		beginRendering(m_impl->resources->getTexture(colorTexture), m_impl->resources->getTextureView(colorTexture),
-			renderArea, depthTexture);
-	}
-
-	void VulkanRHICommandList::beginRendering(VkImage image, VkImageView imageView, Area2D renderArea, TextureHandle depthTexture)
-	{
-		transitionImage(image, { VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-						 VK_ACCESS_NONE, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
-						 VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT });
-
-		transitionImage(m_impl->resources->getTexture(depthTexture), {
-			.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-			.newLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-			.srcAccessMask = VK_ACCESS_NONE,
-			.dstAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-			.srcPipelineMask = VK_PIPELINE_STAGE_2_NONE,
-			.dstPipelineMask = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT,
-			.accessFlags = VK_IMAGE_ASPECT_DEPTH_BIT
-			});
+		if (!m_impl->resources->isTextureValid(colorTexture) || !m_impl->resources->isTextureValid(depthTexture))
+		{
+			WJ_LOG_ERROR("begin rendering: texture no valid");
+			return;
+		}
 
 		VkClearValue clearColor = { 0.529f, 0.808f, 0.922f, 1.0f };
 		VkClearValue clearDepth = { 1.0f,0 };
 
-		if (!m_impl->resources->isTextureValid(depthTexture))
-		{
-			WJ_LOG_ERROR("depth texture no has valid");
-		}
 		VkRenderingAttachmentInfo depthAttachment{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
 		depthAttachment.clearValue = clearDepth;
 		depthAttachment.imageLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
@@ -92,7 +74,7 @@ namespace RHI::Vulkan {
 
 		VkRenderingAttachmentInfo colorAttachment{ VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
 		colorAttachment.clearValue = clearColor;
-		colorAttachment.imageView = imageView;
+		colorAttachment.imageView = m_impl->resources->getTextureView(colorTexture);
 		colorAttachment.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
 		colorAttachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
 		colorAttachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
@@ -174,54 +156,52 @@ namespace RHI::Vulkan {
 		vkCmdDrawIndexed(m_impl->commandBuffer, indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
 	}
 
-	void VulkanRHICommandList::endRendering(TextureHandle colorTexture)
-	{
-		endRendering(m_impl->resources->getTexture(colorTexture));
-	}
-
-	void VulkanRHICommandList::endRendering(VkImage image)
+	void VulkanRHICommandList::endRendering()
 	{
 		vkCmdEndRendering(m_impl->commandBuffer);
-
-		transitionImage(image, { VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-						 VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_NONE,
-						 VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_NONE });
 	}
 
-	void VulkanRHICommandList::transitionLayout(TextureHandle handle, Layout srcLayout, Layout dstLayout)
+	void VulkanRHICommandList::transitionImageLayout(TextureHandle handle, MemoryBarrier barrier)
 	{
+		if (!m_impl->resources->isTextureValid(handle))
+		{
+			WJ_LOG_ERROR("transition image layout: image resources no vaild");
+			return;
+		}
 
+		const auto toQueueFamilyIndex = [this](QueueFamily family)->std::uint32_t
+		{
+			if (family == QueueFamily::None)return VK_QUEUE_FAMILY_IGNORED;
+			if (family == QueueFamily::Graphics)return m_impl->graphicsQueueFamily;
+			WJ_LOG_ERROR("transition image layout: unsupported queue family");
+			return VK_QUEUE_FAMILY_IGNORED;
+		};
+
+		VkImageMemoryBarrier2 vkBarrier{ VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2 };
+		vkBarrier.srcStageMask = userToVK(barrier.srcPipelineStage);
+		vkBarrier.dstStageMask = userToVK(barrier.dstPipelineStage);
+		vkBarrier.srcAccessMask = userToVK(barrier.srcAccessMask);
+		vkBarrier.dstAccessMask = userToVK(barrier.dstAccessMask);
+		vkBarrier.oldLayout = userToVK(barrier.srcLayout);
+		vkBarrier.newLayout = userToVK(barrier.dstLayout);
+		vkBarrier.srcQueueFamilyIndex = toQueueFamilyIndex(barrier.srcQueueFamily);
+		vkBarrier.dstQueueFamilyIndex = toQueueFamilyIndex(barrier.dstQueueFamily);
+		vkBarrier.image = m_impl->resources->getTexture(handle);
+		vkBarrier.subresourceRange.aspectMask = userToVK(barrier.subresourceRange.aspectMask);
+		vkBarrier.subresourceRange.baseMipLevel = barrier.subresourceRange.baseMipLevel;
+		vkBarrier.subresourceRange.levelCount = barrier.subresourceRange.levelCount;
+		vkBarrier.subresourceRange.baseArrayLayer = barrier.subresourceRange.baseArrayLayer;
+		vkBarrier.subresourceRange.layerCount = barrier.subresourceRange.layerCount;
+
+		VkDependencyInfo dependencyInfo{ VK_STRUCTURE_TYPE_DEPENDENCY_INFO };
+		dependencyInfo.imageMemoryBarrierCount = 1;
+		dependencyInfo.pImageMemoryBarriers = &vkBarrier;
+
+		vkCmdPipelineBarrier2(m_impl->commandBuffer, &dependencyInfo);
 	}
 
 	VkCommandBuffer VulkanRHICommandList::getCommandBuffer()
 	{
 		return m_impl->commandBuffer;
-	}
-
-	void VulkanRHICommandList::transitionImage(VkImage image, const VulkanRHITransitionInformation& transInfo)
-	{
-		VkImageMemoryBarrier2 barrier{};
-		barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2;
-		barrier.image = image;
-		barrier.oldLayout = transInfo.oldLayout;
-		barrier.newLayout = transInfo.newLayout;
-		barrier.srcAccessMask = transInfo.srcAccessMask;
-		barrier.dstAccessMask = transInfo.dstAccessMask;
-		barrier.srcStageMask = transInfo.srcPipelineMask;
-		barrier.dstStageMask = transInfo.dstPipelineMask;
-		barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-		barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-		barrier.subresourceRange.aspectMask = transInfo.accessFlags;
-		barrier.subresourceRange.baseArrayLayer = 0;
-		barrier.subresourceRange.layerCount = 1;
-		barrier.subresourceRange.baseMipLevel = 0;
-		barrier.subresourceRange.levelCount = 1;
-
-		VkDependencyInfo dependencyInfo{};
-		dependencyInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
-		dependencyInfo.imageMemoryBarrierCount = 1;
-		dependencyInfo.pImageMemoryBarriers = &barrier;
-
-		vkCmdPipelineBarrier2(m_impl->commandBuffer, &dependencyInfo);
 	}
 }

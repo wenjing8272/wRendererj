@@ -386,9 +386,114 @@ namespace RHI {
 		None
 	};
 
+	struct ColorRenderingAttachment
+	{
+		TextureHandle attachment{};
+		ColorClearValue clearValue{ 1.0f,1.0f,1.0f,1.0f };
+		AttachmentLoadOp loadOp{ AttachmentLoadOp::Load };
+		AttachmentStoreOp StoreOp{ AttachmentStoreOp::Store };
+	};
 
+	struct DepthRenderingAttachment
+	{
+		TextureHandle attachment{};
+		DepthClearValue clearValue{ 1.0f };
+		AttachmentLoadOp loadOp{ AttachmentLoadOp::Load };
+		AttachmentStoreOp StoreOp{ AttachmentStoreOp::Store };
+	};
 
-	struct Layout {
+	struct RenderTarget {
+		ColorRenderingAttachment colorAttachment;
+		DepthRenderingAttachment depthAttachment;
+	};
 
+	enum class PipelineStage :std::uint32_t
+	{
+		None = 0,
+		VertexInput = 1u << 0,
+		VertexShader = 1u << 1,
+		FragmentShader = 1u << 2,
+		EarlyFragmentTests = 1u << 3,
+		LateFragmentTests = 1u << 4,
+		ColorAttachmentOutput = 1u << 5,
+		Transfer = 1u << 6,
+		ComputeShader = 1u << 7,
+		AllGraphics = 1u << 8,
+		AllCommands = 1u << 9
+	};
+	constexpr PipelineStage operator|(PipelineStage a, PipelineStage b)
+	{
+		return static_cast<PipelineStage>(static_cast<std::uint32_t>(a) | static_cast<std::uint32_t>(b));
+	}
+	constexpr PipelineStage operator&(PipelineStage a, PipelineStage b)
+	{
+		return static_cast<PipelineStage>(static_cast<std::uint32_t>(a) & static_cast<std::uint32_t>(b));
+	}
+	constexpr bool isFlag(PipelineStage value, PipelineStage flag)
+	{
+		return (value & flag) != PipelineStage::None;
+	}
+
+	enum class AccessMask :std::uint32_t
+	{
+		None = 0,
+		TransferRead = 1u << 0,
+		TransferWrite = 1u << 1,
+		ShaderRead = 1u << 2,
+		ShaderWrite = 1u << 3,
+		ColorAttachmentRead = 1u << 4,
+		ColorAttachmentWrite = 1u << 5,
+		DepthStencilAttachmentRead = 1u << 6,
+		DepthStencilAttachmentWrite = 1u << 7
+	};
+	constexpr AccessMask operator|(AccessMask a, AccessMask b)
+	{
+		return static_cast<AccessMask>(static_cast<std::uint32_t>(a) | static_cast<std::uint32_t>(b));
+	}
+	constexpr AccessMask operator&(AccessMask a, AccessMask b)
+	{
+		return static_cast<AccessMask>(static_cast<std::uint32_t>(a) & static_cast<std::uint32_t>(b));
+	}
+	constexpr bool isFlag(AccessMask value, AccessMask flag)
+	{
+		return (value & flag) != AccessMask::None;
+	}
+
+	enum class ImageLayout {
+		Undefined,
+		General,
+		ColorAttachmentOptimal,
+		DepthAttachmentOptimal,
+		ShaderReadOnlyOptimal,
+		TransferSrcOptimal,
+		TransferDstOptimal,
+		PresentSrc
+	};
+
+	enum class QueueFamily {
+		Graphics,
+		Compute,
+		Transfer,
+		None
+	};
+
+	struct ImageSubresourceRange {
+		std::uint32_t       baseMipLevel = 0;
+		std::uint32_t       levelCount = 1;
+		std::uint32_t       baseArrayLayer = 0;
+		std::uint32_t       layerCount = 1;
+		AspectFlags			aspectMask = AspectFlags::Color;
+	};
+
+	struct MemoryBarrier {
+		PipelineStage srcPipelineStage{ PipelineStage::None };
+		PipelineStage dstPipelineStage{ PipelineStage::None };
+		AccessMask	  srcAccessMask{ AccessMask::None };
+		AccessMask	  dstAccessMask{ AccessMask::None };
+		ImageLayout   srcLayout{ ImageLayout::Undefined };
+		ImageLayout   dstLayout{ ImageLayout::Undefined };
+		QueueFamily   srcQueueFamily{ QueueFamily::None };
+		QueueFamily   dstQueueFamily{ QueueFamily::None };
+		ImageSubresourceRange subresourceRange;
 	};
 }

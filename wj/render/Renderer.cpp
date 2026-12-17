@@ -236,7 +236,26 @@ namespace Render {
 		memcpy(m_impl->uniformBuffersMapped[frame->frameIndex], &ubo, sizeof(UniformBuffer));
 
 		const RHI::Area2D renderArea{ {0,0}, frame->extent };
-		frame->commandList->beginRendering(frame->backBuffer, renderArea, m_impl->depthTextures[frame->frameIndex]);
+		const auto depthTexture = m_impl->depthTextures[frame->frameIndex];
+
+		RHI::MemoryBarrier colorToAttachment{};
+		colorToAttachment.srcLayout = RHI::ImageLayout::Undefined;
+		colorToAttachment.dstLayout = RHI::ImageLayout::ColorAttachmentOptimal;
+		colorToAttachment.srcPipelineStage = RHI::PipelineStage::ColorAttachmentOutput;
+		colorToAttachment.dstPipelineStage = RHI::PipelineStage::ColorAttachmentOutput;
+		colorToAttachment.dstAccessMask = RHI::AccessMask::ColorAttachmentWrite;
+
+		RHI::MemoryBarrier depthToAttachment{};
+		depthToAttachment.srcLayout = RHI::ImageLayout::Undefined;
+		depthToAttachment.dstLayout = RHI::ImageLayout::DepthAttachmentOptimal;
+		depthToAttachment.dstPipelineStage = RHI::PipelineStage::EarlyFragmentTests;
+		depthToAttachment.dstAccessMask = RHI::AccessMask::DepthStencilAttachmentWrite;
+		depthToAttachment.subresourceRange.aspectMask = RHI::AspectFlags::Depth;
+
+		frame->commandList->transitionImageLayout(frame->backBuffer, colorToAttachment);
+		frame->commandList->transitionImageLayout(depthTexture, depthToAttachment);
+
+		frame->commandList->beginRendering(frame->backBuffer, renderArea, depthTexture);
 		for (const auto& pass : m_impl->passes)
 		{
 			if (pass != nullptr)
@@ -245,8 +264,17 @@ namespace Render {
 			}
 		}
 		ui.renderUI(frame->frameIndex);
-		
-		frame->commandList->endRendering(frame->backBuffer);
+
+		frame->commandList->endRendering();
+
+		RHI::MemoryBarrier colorToPresent{};
+		colorToPresent.srcLayout = RHI::ImageLayout::ColorAttachmentOptimal;
+		colorToPresent.dstLayout = RHI::ImageLayout::PresentSrc;
+		colorToPresent.srcPipelineStage = RHI::PipelineStage::ColorAttachmentOutput;
+		colorToPresent.dstPipelineStage = RHI::PipelineStage::ColorAttachmentOutput;
+		colorToPresent.srcAccessMask = RHI::AccessMask::ColorAttachmentWrite;
+
+		frame->commandList->transitionImageLayout(frame->backBuffer, colorToPresent);
 
 		const auto presentResult = m_impl->device->endFrame();
 
