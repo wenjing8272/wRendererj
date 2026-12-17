@@ -39,9 +39,6 @@ namespace Render {
 		bool swapchainDirty = false;
 
 		void rebuildGeometry(const Scene::SceneManager& scene);
-
-		std::uint32_t width;
-		std::uint32_t height;
 	};
 	Renderer::Impl::~Impl()
 	{
@@ -82,8 +79,7 @@ namespace Render {
 		device->destroy(stagingIndex);
 	}
 
-	Renderer::Renderer(RHI::RHIDevice& device, Scene::SceneManager& scene,
-		std::uint32_t width, std::uint32_t height)
+	Renderer::Renderer(RHI::RHIDevice& device, Scene::SceneManager& scene)
 		:m_impl(std::make_unique<Impl>())
 	{
 		WJ_LOG_INFO("create renderer");
@@ -152,6 +148,7 @@ namespace Render {
 			WJ_LOG_ERROR("write texture descriptor failed");
 		}
 
+		const RHI::Extent2D extent = device.getBackBufferExtent();
 		m_impl->depthTextures.resize(RHI::MAX_FRAMES_IN_FLIGHT);
 		for (std::uint32_t i = 0;i < RHI::MAX_FRAMES_IN_FLIGHT;++i)
 		{
@@ -159,7 +156,7 @@ namespace Render {
 			depthTexture.usage = RHI::TextureUsage::DepthAttachment;
 			depthTexture.format = RHI::Format::D32_SFloat;
 			depthTexture.aspect = RHI::AspectFlags::Depth;
-			depthTexture.extent = { width,height };
+			depthTexture.extent = extent;
 			m_impl->depthTextures[i] = device.createTexture(depthTexture);
 		}
 
@@ -168,11 +165,8 @@ namespace Render {
 		m_impl->passes.push_back(std::make_unique<TestPass>(device, scene, m_impl->vertexBuffer, m_impl->indexBuffer));
 		for (const auto& pass : m_impl->passes)
 		{
-			pass->resize(width, height);
+			pass->resize(extent.width, extent.height);
 		}
-
-		m_impl->width = width;
-		m_impl->height = height;
 	}
 	Renderer::~Renderer()
 	{
@@ -185,13 +179,8 @@ namespace Render {
 	}
 	void Renderer::resize(std::uint32_t width, std::uint32_t height)
 	{
-
-		// Skip recreation if the size hasn't changed
-		if (m_impl->width == width && m_impl->height == height) {
-			m_impl->swapchainDirty = false;
-			return;
-		}
 		m_impl->device->resize(width, height);
+		const RHI::Extent2D extent = m_impl->device->getBackBufferExtent();
 
 		for (auto& depthTexture : m_impl->depthTextures)
 		{
@@ -200,7 +189,7 @@ namespace Render {
 			depthRes.usage = RHI::TextureUsage::DepthAttachment;
 			depthRes.format = RHI::Format::D32_SFloat;
 			depthRes.aspect = RHI::AspectFlags::Depth;
-			depthRes.extent = { width,height };
+			depthRes.extent = extent;
 			depthTexture = m_impl->device->createTexture(depthRes);
 		}
 
@@ -208,11 +197,9 @@ namespace Render {
 		{
 			if (pass != nullptr)
 			{
-				pass->resize(width, height);
+				pass->resize(extent.width, extent.height);
 			}
 		}
-		m_impl->width = width;
-		m_impl->height = height;
 		m_impl->swapchainDirty = false;
 	}
 	void Renderer::render(const Scene::SceneManager& scene, const Scene::Camera& camera,UI::UI& ui)

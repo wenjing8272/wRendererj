@@ -37,5 +37,7 @@ namespace RHI {
 		
 		// Ends recording a pass; call once after all recording for the pass is done
 		virtual void endRendering(TextureHandle colorTexture) = 0;
+
+		virtual void transitionLayout(TextureHandle handle,Layout srcLayout,Layout dstLayout) = 0;
 	};
 }

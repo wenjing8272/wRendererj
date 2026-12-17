@@ -385,4 +385,10 @@ namespace RHI {
 		DontCare,
 		None
 	};
+
+
+
+	struct Layout {
+
+	};
 }

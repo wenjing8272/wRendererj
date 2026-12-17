@@ -54,14 +54,14 @@ int main()
 			return -1;
 		}
 
-		const auto& input = windowManager.input();
-		Scene::CameraController controller{};
-		auto lastTime = std::chrono::steady_clock::now();
-
-		Render::Renderer renderer{ *device, manager, initFramebufferSize.width, initFramebufferSize.height };
+		Render::Renderer renderer{ *device, manager };
 
 		UI::UI ui{};
 		ui.init(*device, windowManager);
+
+		const auto& input = windowManager.input();
+		Scene::CameraController controller{};
+		auto lastTime = std::chrono::steady_clock::now();
 
 		while (!windowManager.windowShouldClose())
 		{

@@ -40,6 +40,7 @@ namespace RHI::Vulkan {
 		std::optional<RHIFrame> beginFrame() override;
 		RHIResult endFrame() override;
 		Format getBackBufferFormat() const override;
+		Extent2D getBackBufferExtent() const override;
 		void resize(std::uint32_t width, std::uint32_t height) override;
 		void waitIdle() override;
 

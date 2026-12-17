@@ -188,6 +188,11 @@ namespace RHI::Vulkan {
 						 VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_NONE });
 	}
 
+	void VulkanRHICommandList::transitionLayout(TextureHandle handle, Layout srcLayout, Layout dstLayout)
+	{
+
+	}
+
 	VkCommandBuffer VulkanRHICommandList::getCommandBuffer()
 	{
 		return m_impl->commandBuffer;

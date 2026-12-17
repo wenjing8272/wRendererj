@@ -65,20 +65,20 @@ void LogSystem::init(const LogOptions& options)
     {
         spdlog::init_thread_pool(options.queueSize, 1);
         m_logger = std::make_shared<spdlog::async_logger>(
-            "MiniRendering", sinks.begin(), sinks.end(),
+            options.LoggerName, sinks.begin(), sinks.end(),
             spdlog::thread_pool(), spdlog::async_overflow_policy::block);
     }
     else
     {
         m_logger = std::make_shared<spdlog::logger>(
-            "MiniRendering", sinks.begin(), sinks.end());
+            options.LoggerName, sinks.begin(), sinks.end());
     }
     m_logger->set_level(options.level);
     m_logger->flush_on(spdlog::level::err);
 
     // Synchronous fatal logger, sharing sinks with the main logger
     m_fatalLogger = std::make_shared<spdlog::logger>(
-        "MiniRendering_fatal", sinks.begin(), sinks.end());
+        options.LoggerName + "Fatal", sinks.begin(), sinks.end());
     m_fatalLogger->set_level(spdlog::level::trace);
 
     spdlog::register_logger(m_logger);

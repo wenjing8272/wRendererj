@@ -72,9 +72,13 @@ namespace RHI {
 		// Swapchain color format, chosen by the backend from the surface's supported formats at init.
 		// Fill GraphicsPipeline::colorAttachment.format with it before creating pipelines.
 		virtual Format getBackBufferFormat() const = 0;
-		// Recreates the swapchain with the desired size. Attachments owned by the caller (e.g. depth
-		// textures) should be rebuilt from RHIFrame::extent returned by beginFrame: the actual swapchain
-		// extent is decided by the surface and may differ from the size passed here.
+		// Extent of the swapchain images currently owned by the device. Same as RHIFrame::extent
+		// for frames acquired before the next resize.
+		virtual Extent2D getBackBufferExtent() const = 0;
+		// Recreates the swapchain with the desired size. The realized image extent can be overridden
+		// or clamped by the surface capabilities (on Win32 currentExtent equals the framebuffer size,
+		// so it matches); query getBackBufferExtent() afterwards and rebuild size-dependent
+		// attachments (e.g. depth textures) from that extent rather than the width/height passed here.
 		virtual void resize(std::uint32_t width, std::uint32_t height) = 0;
 		virtual void waitIdle() = 0;
 

@@ -286,6 +286,10 @@ namespace RHI::Vulkan {
 	{
 		return vkToUserFormat(m_impl->backTextureFormat);
 	}
+	Extent2D VulkanRHIDevice::getBackBufferExtent()const
+	{
+		return m_impl->swapchain->extent();
+	}
 	void VulkanRHIDevice::resize(std::uint32_t width, std::uint32_t height)
 	{
 		WJ_LOG_INFO("recreate swapchain");

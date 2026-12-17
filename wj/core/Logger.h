@@ -20,6 +20,7 @@ struct LogOptions
     std::size_t queueSize = 8192;            //
     std::string filePath;                
     std::string pattern = "[%Y-%m-%d %H:%M:%S.%e] [%t] [%^%l%$] [%s:%#] %v";
+    std::string LoggerName = "Logger";
 };
 
 class LogSystem final
