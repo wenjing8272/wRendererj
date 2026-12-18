@@ -2,10 +2,8 @@
 
 ## 为什么
 
-逐 shader / 逐材质反射生成 layout，需要合并、去重、缓存、按名写入，复杂度高。
-改为**所有 shader 共用一个 pipeline layout + bindless 资源表**后，材质只是 buffer 里的数据，
-反射不再必须（只留作可选校验）。
-
+逐 shader / 逐材质反射生成 layout，需要合并、去重、缓存、按名写入，复杂度高；
+改为**所有 shader 共用一个 pipeline layout + bindless 资源表**后，材质只是 buffer 里的数据
 ## 布局
 
 | 位置 | 内容 | 更新时机 |
@@ -15,8 +13,8 @@
 | | `gMaterials`、`gInstances` | 改材质时、每帧 |
 | push constant | 实例索引等，≤128B | 每个 draw |
 
-图形和计算 pipeline 共用一个 layout；descriptor set 每帧只绑一次。
-每种资源一个数组，各自分配索引。
+图形和计算 pipeline 共用一个 layout；descriptor set 每帧只绑一次
+每种资源一个数组，各自分配索引
 
 ## 索引链
 
@@ -27,7 +25,7 @@ push constant.instanceIndex
       → gTextures[t].Sample(gSamplers[s], uv)
 ```
 
-descriptor 只决定「数组第 N 个是谁」，参数值走 UpdateBuffer / memcpy。两者靠索引连接。
+descriptor 只决定「数组第 N 个是谁」，参数值走 UpdateBuffer / memcpy，两者靠索引连接
 
 ## 分层
 
@@ -37,7 +35,5 @@ descriptor 只决定「数组第 N 个是谁」，参数值走 UpdateBuffer / me
 - **Vulkan 后端**：VkImage/VMA、bindless 注册、全局 layout、descriptor pool、延迟销毁
 
 句柄槽位 = shader 索引，无需映射表；高位存代数检测「用了已销毁资源」；
-销毁延迟 `FRAMES_IN_FLIGHT` 帧（复用现有 DeferredDeleter）。
-
-## C++ 与 shader 一致
+销毁延迟 `FRAMES_IN_FLIGHT` 帧（复用现有 DeferredDeleter）
 

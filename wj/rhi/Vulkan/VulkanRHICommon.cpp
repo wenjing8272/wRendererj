@@ -85,6 +85,20 @@ namespace RHI::Vulkan {
 		return result;
 	}
 
+	VkVertexInputRate userToVK(VertexInputRate inputRate)
+	{
+		switch (inputRate)
+		{
+		case RHI::VertexInputRate::PerVertex:
+			return VK_VERTEX_INPUT_RATE_VERTEX;
+		case RHI::VertexInputRate::PerInstance:
+			return VK_VERTEX_INPUT_RATE_INSTANCE;
+		default:
+			WJ_LOG_ERROR("input rate use default mode: vertex");
+			return VK_VERTEX_INPUT_RATE_VERTEX;
+		}
+	}
+
 	VkAccessFlags2 userToVK(AccessMask accessMask)
 	{
 		VkAccessFlags2 result{};

@@ -199,18 +199,24 @@ namespace RHI {
 		return (value & flag) != ShaderStage::None;
 	}
 
-	constexpr std::uint32_t validValue = UINT32_MAX;
-
 	template<class Tag>
 	struct Handle
 	{
+		static constexpr std::uint32_t inValidValue = UINT32_MAX;
 		std::uint32_t index{ UINT32_MAX };
 		std::uint32_t generation{ UINT32_MAX };
 
-		constexpr bool isValid()
+		[[nodiscard]]constexpr bool isNull()const noexcept
 		{
-			return index != validValue;
+			return index != inValidValue;
 		}
+
+		[[nodiscard]] constexpr explicit operator bool () const noexcept
+		{
+			return isNull();
+		}
+
+		constexpr bool operator==(const Handle& handle)const noexcept = default;
 	};
 
 	using BufferHandle = Handle<struct BufferTag>;
@@ -226,40 +232,54 @@ namespace RHI {
 		Compute
 	};
 
+	[[deprecated("use InvalidU32")]] inline constexpr std::uint32_t InvalidU32 = UINT32_MAX;
+
+	enum class VertexInputRate : std::uint8_t { PerVertex, PerInstance };
+
 	struct VertexBinding
 	{
-		std::uint32_t binding{ UINT32_MAX };
-		std::uint32_t stride{ UINT32_MAX };
-		bool isPerInstance{ false };
-		
-		constexpr bool isValid()const
+		std::uint32_t   binding = InvalidU32;
+		std::uint32_t   stride = InvalidU32;   // 有意不允许 stride 为 0
+		VertexInputRate inputRate = VertexInputRate::PerVertex;
+
+		[[nodiscard]] constexpr bool isValid() const noexcept
 		{
-			return binding != validValue && stride != validValue && stride != 0;
+			return binding != InvalidU32 && stride != InvalidU32 && stride != 0;
 		}
 	};
 
 	struct VertexAttribute
 	{
-		std::uint32_t location{ UINT32_MAX };
-		std::uint32_t binding{ UINT32_MAX };
-		Format format{ Format::Undefined };
-		std::uint32_t offset{ UINT32_MAX };
+		std::uint32_t location = InvalidU32;
+		std::uint32_t binding = InvalidU32;
+		Format        format = Format::Undefined;
+		std::uint32_t offset = InvalidU32;
 
-		constexpr bool isValid()const
+		[[nodiscard]] constexpr bool isValid() const noexcept
 		{
-			return location != validValue && binding != validValue && format != Format::Undefined && offset != validValue;
+			return location != InvalidU32 && binding != InvalidU32
+				&& format != Format::Undefined && offset != InvalidU32;
 		}
 	};
 
 	struct PushConstantRange
 	{
-		ShaderStage stage = ShaderStage::Vertex | ShaderStage::Fragment;
-		std::uint32_t offset{ UINT32_MAX };
-		std::uint32_t size{ UINT32_MAX };
+		ShaderStage   stages = ShaderStage::None;   // 必须显式指定
+		std::uint32_t offset = 0;
+		std::uint32_t size = 0;
 
-		constexpr bool isValid()const
+		// 只检查和设备无关的规则；设备上限在创建 Pipeline Layout 时检查
+		[[nodiscard]] constexpr bool isValid() const noexcept
 		{
-			return stage != ShaderStage::None && offset != validValue && size != validValue;
+			return stages != ShaderStage::None
+				&& size > 0
+				&& offset % 4 == 0
+				&& size % 4 == 0;
+		}
+
+		[[nodiscard]] constexpr std::uint64_t end() const noexcept
+		{
+			return std::uint64_t(offset) + size;   // 用 64 位避免溢出
 		}
 	};
 	enum class IndexType {

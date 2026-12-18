@@ -136,27 +136,19 @@ namespace RHI::Vulkan {
 		submitInfo.signalSemaphoreInfoCount = static_cast<std::uint32_t>(submitInfos.size());
 		submitInfo.pSignalSemaphoreInfos = submitInfos.data();
 
-		// If vkQueueSubmit2 does not return VK_SUCCESS, the commands were never
-		// submitted to the GPU and none of the signal operations will be executed.
-		// DEVICE_LOST / OUT_OF_HOST_MEMORY return Error; anything else is treated
-		// as OutOfDate to recreate the swapchain on the next frame.
-
+		// If the render command submission returns non - success, 
+		// it's most likely a device issue, so return Error directly.
 		const auto submitResult = vkQueueSubmit2(m_graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE);
-
-		if(submitResult == VK_ERROR_DEVICE_LOST || submitResult == VK_ERROR_OUT_OF_HOST_MEMORY)
+		if (submitResult != VK_SUCCESS)
 		{
 			return RHIResult::Error;
 		}
-		else if(submitResult != VK_SUCCESS)
-		{
-			return RHIResult::OutOfDate;
-		}
+
 		//Set retire value after submit success
 		m_imageAvailableSemaphores[m_frameIndex].retire = m_timeValue;
 		const auto presented = swapchain.present(frame.imageIndex,m_graphicsQueue);
 
 		m_frameIndex = (m_frameIndex + 1) % MAX_FRAMES_IN_FLIGHT;
-
 		return presented;
 	}
 	bool VulkanRHIFrameSync::waitTimeline(std::uint64_t value)const

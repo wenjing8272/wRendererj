@@ -7,7 +7,7 @@
 namespace RHI {
 	//push 
 	constexpr PushConstantRange inPushConstantRange{
-		.stage = ShaderStage::Vertex | ShaderStage::Fragment,
+		.stages = ShaderStage::Vertex | ShaderStage::Fragment,
 		.offset = 0,
 		.size = 128
 	};

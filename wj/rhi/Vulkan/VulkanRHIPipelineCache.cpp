@@ -122,14 +122,7 @@ namespace RHI::Vulkan {
 			auto& bindingDescription = bindingDescriptions.emplace_back();
 			bindingDescription.binding = i.binding;
 			bindingDescription.stride = i.stride;
-			if (i.isPerInstance)
-			{
-				bindingDescription.inputRate = VK_VERTEX_INPUT_RATE_INSTANCE;
-			}
-			else
-			{
-				bindingDescription.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
-			}
+			bindingDescription.inputRate = userToVK(i.inputRate);
 		}
 
 		VkPipelineVertexInputStateCreateInfo vertexInputState{VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO};

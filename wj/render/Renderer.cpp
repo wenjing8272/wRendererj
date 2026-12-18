@@ -180,6 +180,8 @@ namespace Render {
 	void Renderer::resize(std::uint32_t width, std::uint32_t height)
 	{
 		m_impl->device->resize(width, height);
+
+		// 交换链的Extent可能会被clamp，所以重建交换链以后再获取交换链的Extent，这一时候的Extent才一定是这一帧的交换链的Extent
 		const RHI::Extent2D extent = m_impl->device->getBackBufferExtent();
 
 		for (auto& depthTexture : m_impl->depthTextures)
@@ -204,6 +206,7 @@ namespace Render {
 	}
 	void Renderer::render(const Scene::SceneManager& scene, const Scene::Camera& camera,UI::UI& ui)
 	{
+		// 当场景的数据变动一个更新，渲染的数据
 		if (scene.getVersion() != m_impl->sceneVersion)
 		{
 			m_impl->sceneVersion = scene.getVersion();
@@ -218,15 +221,21 @@ namespace Render {
 		}
 
 		auto frame = m_impl->device->beginFrame();
+
+		// 如果frame是nullopt,获取交换链的数据过期了,直接跳过本帧重建交换链
 		if (!frame)
 		{
 			m_impl->swapchainDirty = true;
 			return;
 		}
+
+		// 如果获取的结果是Suboptimal，意味着交换链不是最适配，可以渲染，标记重建继续本帧
 		if (frame->acquireResult == RHI::RHIResult::Suboptimal)
 		{
 			m_impl->swapchainDirty = true;
 		}
+
+		// 如果获取交换链返回Error，说明可能是设备本身出来问题，直接报错并退出
 		else if(frame->acquireResult == RHI::RHIResult::Error)
 		{
 			WJ_LOG_FATAL("acquire error");
@@ -267,6 +276,7 @@ namespace Render {
 
 		frame->commandList->endRendering();
 
+		// 插入barrier，将BackBuffer的布局转换到呈现状态
 		RHI::MemoryBarrier colorToPresent{};
 		colorToPresent.srcLayout = RHI::ImageLayout::ColorAttachmentOptimal;
 		colorToPresent.dstLayout = RHI::ImageLayout::PresentSrc;
@@ -276,12 +286,14 @@ namespace Render {
 
 		frame->commandList->transitionImageLayout(frame->backBuffer, colorToPresent);
 
+		// 接收呈现的结果，如果返回结果是Error，报错并退出
 		const auto presentResult = m_impl->device->endFrame();
 
 		if (presentResult == RHI::RHIResult::Error)
 		{
 			WJ_LOG_FATAL("present error");
 		}
+		// 如果是OutOfDate或者Suboptimal，就标记重建，本身就是在这一帧的末尾，就没必要跳过了
 		else if (presentResult == RHI::RHIResult::OutOfDate || presentResult == RHI::RHIResult::Suboptimal)
 		{
 			m_impl->swapchainDirty = true;
