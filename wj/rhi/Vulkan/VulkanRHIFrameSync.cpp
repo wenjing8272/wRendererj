@@ -123,8 +123,9 @@ namespace RHI::Vulkan {
 		VkSemaphoreSubmitInfo signalPresentInfo{};
 		signalPresentInfo.sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO;
 		signalPresentInfo.semaphore = frame.renderFinished;
-		// Signal the render-finished semaphore once color attachment output completes
-		signalPresentInfo.stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+		// Signal the render-finished semaphore once the whole command buffer completes
+		// (covers the layout transition to Present, which is not a color-attachment stage op)
+		signalPresentInfo.stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
 
 		std::array<VkSemaphoreSubmitInfo, 2> submitInfos{  signalTimelineInfo, signalPresentInfo };
 		VkSubmitInfo2 submitInfo{};

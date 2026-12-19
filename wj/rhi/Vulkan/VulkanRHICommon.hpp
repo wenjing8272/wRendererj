@@ -14,11 +14,13 @@ namespace RHI::Vulkan {
 	VkBufferUsageFlags userToVK(BufferUsage bufferUsage);
 	VkImageUsageFlags userToVK(TextureUsage textureUsage);
 	VkImageAspectFlags userToVK(AspectFlags aspectFlags);
-	VkPipelineStageFlags2 userToVK(PipelineStage stage);
 	VkVertexInputRate userToVK(VertexInputRate inputRate);
-	VkAccessFlags2 userToVK(AccessMask accessMask);
-	VkImageLayout userToVK(ImageLayout layout);
-	VkShaderStageFlags userToVK(ShaderStage shaderStage);
+	VkImageLayout userToVKImageLayout(ResourceState state);
+	VkPipelineStageFlags2 userToVKPipelineStage(ResourceState state);
+	VkAccessFlags2 userToVKAccessMask(ResourceState state);
+	VkAttachmentLoadOp userToVK(LoadOp loadOp);
+	VkAttachmentStoreOp userToVK(StoreOp storeOp);
+	VkShaderStageFlags userToVK(ShaderStageFlags shaderStage);
 	VkMemoryPropertyFlags userToVK(MemoryProperty memoryUsage);
 	VkFormat userToVK(Format format);
 	VkPrimitiveTopology userToVK(PrimitiveTopology topology);

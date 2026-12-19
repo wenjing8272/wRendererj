@@ -14,6 +14,7 @@ add_library(RHI STATIC
     Vulkan/VulkanRHIDeferredDeleter.cpp
     Vulkan/VulkanRHIDebugUI.cpp
     include/RHIDevice.h
+    include/RHIComputeCommandList.h
     include/RHICommandList.h
     include/RHITypes.h
     include/DescriptorLayout.h

@@ -70,7 +70,7 @@ namespace RHI {
 		virtual RHIResult endFrame() = 0;
 
 		// Swapchain color format, chosen by the backend from the surface's supported formats at init.
-		// Fill GraphicsPipeline::colorAttachment.format with it before creating pipelines.
+		// Fill GraphicsPipeline::colorFormat with it before creating pipelines.
 		virtual Format getBackBufferFormat() const = 0;
 		// Extent of the swapchain images currently owned by the device. Same as RHIFrame::extent
 		// for frames acquired before the next resize.

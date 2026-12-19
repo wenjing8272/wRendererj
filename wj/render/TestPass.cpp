@@ -64,7 +64,7 @@ namespace Render {
 			for (const auto& sub : meshes[node.meshIndex].submeshes)
 			{
 				pc.materialIndex = sub.materialIndex;
-				commandList.pushConstants(&pc, RHI::ShaderStage::Vertex | RHI::ShaderStage::Fragment, 0, sizeof(PushConstant));
+				commandList.pushConstants(&pc, RHI::ShaderStageFlags::Vertex | RHI::ShaderStageFlags::Fragment, 0, sizeof(PushConstant));
 				commandList.drawIndex(sub.indexCount, 1, sub.firstIndex, 0, 0);
 			}
 		}

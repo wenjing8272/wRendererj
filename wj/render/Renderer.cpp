@@ -247,24 +247,29 @@ namespace Render {
 		const RHI::Area2D renderArea{ {0,0}, frame->extent };
 		const auto depthTexture = m_impl->depthTextures[frame->frameIndex];
 
-		RHI::MemoryBarrier colorToAttachment{};
-		colorToAttachment.srcLayout = RHI::ImageLayout::Undefined;
-		colorToAttachment.dstLayout = RHI::ImageLayout::ColorAttachmentOptimal;
-		colorToAttachment.srcPipelineStage = RHI::PipelineStage::ColorAttachmentOutput;
-		colorToAttachment.dstPipelineStage = RHI::PipelineStage::ColorAttachmentOutput;
-		colorToAttachment.dstAccessMask = RHI::AccessMask::ColorAttachmentWrite;
+		RHI::TextureBarrier toAttachment[2]{};
+		toAttachment[0].texture = frame->backBuffer;
+		toAttachment[0].before = RHI::ResourceState::Undefined;
+		toAttachment[0].after = RHI::ResourceState::RenderTarget;
+		toAttachment[1].texture = depthTexture;
+		toAttachment[1].before = RHI::ResourceState::Undefined;
+		toAttachment[1].after = RHI::ResourceState::DepthWrite;
 
-		RHI::MemoryBarrier depthToAttachment{};
-		depthToAttachment.srcLayout = RHI::ImageLayout::Undefined;
-		depthToAttachment.dstLayout = RHI::ImageLayout::DepthAttachmentOptimal;
-		depthToAttachment.dstPipelineStage = RHI::PipelineStage::EarlyFragmentTests;
-		depthToAttachment.dstAccessMask = RHI::AccessMask::DepthStencilAttachmentWrite;
-		depthToAttachment.subresourceRange.aspectMask = RHI::AspectFlags::Depth;
+		frame->commandList->barrier(toAttachment, 2, nullptr, 0);
 
-		frame->commandList->transitionImageLayout(frame->backBuffer, colorToAttachment);
-		frame->commandList->transitionImageLayout(depthTexture, depthToAttachment);
+		RHI::RenderingInfo renderingInfo{};
+		renderingInfo.renderArea = renderArea;
+		renderingInfo.colorCount = 1;
+		renderingInfo.colors[0].texture = frame->backBuffer;
+		renderingInfo.colors[0].loadOp = RHI::LoadOp::Clear;
+		renderingInfo.colors[0].storeOp = RHI::StoreOp::Store;
+		renderingInfo.colors[0].clearValue = RHI::ColorClearValue{ {0.529f, 0.808f, 0.922f, 1.0f} };
+		renderingInfo.depth.texture = depthTexture;
+		renderingInfo.depth.loadOp = RHI::LoadOp::Clear;
+		renderingInfo.depth.storeOp = RHI::StoreOp::Store;
+		renderingInfo.depth.clearDepth = 1.0f;
 
-		frame->commandList->beginRendering(frame->backBuffer, renderArea, depthTexture);
+		frame->commandList->beginRendering(renderingInfo);
 		for (const auto& pass : m_impl->passes)
 		{
 			if (pass != nullptr)
@@ -277,14 +282,12 @@ namespace Render {
 		frame->commandList->endRendering();
 
 		// 插入barrier，将BackBuffer的布局转换到呈现状态
-		RHI::MemoryBarrier colorToPresent{};
-		colorToPresent.srcLayout = RHI::ImageLayout::ColorAttachmentOptimal;
-		colorToPresent.dstLayout = RHI::ImageLayout::PresentSrc;
-		colorToPresent.srcPipelineStage = RHI::PipelineStage::ColorAttachmentOutput;
-		colorToPresent.dstPipelineStage = RHI::PipelineStage::ColorAttachmentOutput;
-		colorToPresent.srcAccessMask = RHI::AccessMask::ColorAttachmentWrite;
+		RHI::TextureBarrier colorToPresent{};
+		colorToPresent.texture = frame->backBuffer;
+		colorToPresent.before = RHI::ResourceState::RenderTarget;
+		colorToPresent.after = RHI::ResourceState::Present;
 
-		frame->commandList->transitionImageLayout(frame->backBuffer, colorToPresent);
+		frame->commandList->barrier(&colorToPresent, 1, nullptr, 0);
 
 		// 接收呈现的结果，如果返回结果是Error，报错并退出
 		const auto presentResult = m_impl->device->endFrame();

@@ -170,7 +170,13 @@ namespace RHI::Vulkan {
 		multisampleState.rasterizationSamples = userToVK(graphicsPipeline.sampleCount);
 
 		VkPipelineColorBlendAttachmentState attachmentState{};
-		attachmentState.blendEnable = userBoolToVK(graphicsPipeline.colorAttachment.blendEnable);
+		attachmentState.blendEnable = userBoolToVK(graphicsPipeline.isBlend);
+		attachmentState.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+		attachmentState.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+		attachmentState.colorBlendOp = VK_BLEND_OP_ADD;
+		attachmentState.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+		attachmentState.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+		attachmentState.alphaBlendOp = VK_BLEND_OP_ADD;
 		attachmentState.colorWriteMask = VK_COLOR_COMPONENT_R_BIT |
 			VK_COLOR_COMPONENT_G_BIT |
 			VK_COLOR_COMPONENT_B_BIT |
@@ -182,7 +188,7 @@ namespace RHI::Vulkan {
 		blendState.attachmentCount = 1;
 		blendState.pAttachments = &attachmentState;
 
-		VkFormat depthFormat = userToVK(graphicsPipeline.depthAttachment.format);
+		VkFormat depthFormat = userToVK(graphicsPipeline.depthFormat);
 		VkPipelineDepthStencilStateCreateInfo depthStencilState{ VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO };
 		depthStencilState.depthTestEnable = VK_TRUE;
 		depthStencilState.depthWriteEnable = VK_TRUE;
@@ -190,7 +196,7 @@ namespace RHI::Vulkan {
 		depthStencilState.stencilTestEnable = VK_FALSE;
 		depthStencilState.depthBoundsTestEnable = VK_FALSE;
 
-		VkFormat colorFormat = userToVK(graphicsPipeline.colorAttachment.format);
+		VkFormat colorFormat = userToVK(graphicsPipeline.colorFormat);
 		VkPipelineRenderingCreateInfo renderingInfo{};
 		renderingInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
 		renderingInfo.colorAttachmentCount = 1;
@@ -223,6 +229,32 @@ namespace RHI::Vulkan {
 		vkDestroyShaderModule(m_device, shaderModule, nullptr);
 		return {index,pipeline.generation};
 	}
+
+	PipelineHandle VulkanRHIPipelineCache::createComputePipeline(const ComputePipeline& computePipeline)
+	{
+		std::filesystem::path shaderPath = SHADER_DIR / computePipeline.shaderFile;
+		std::vector<std::uint32_t> shaderData = readShader(shaderPath);
+
+		std::uint32_t index = acquireIndex(m_pipelines);
+		auto& pipeline = m_pipelines[index];
+
+		VkShaderModule shaderModule{ VK_NULL_HANDLE };
+
+		VkShaderModuleCreateInfo shaderModuleInfo{ VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO };
+		shaderModuleInfo.codeSize = shaderData.size() * sizeof(std::uint32_t);
+		shaderModuleInfo.pCode = shaderData.data();
+		if (vkCreateShaderModule(m_device, &shaderModuleInfo, nullptr, &shaderModule) != VK_SUCCESS)
+		{
+			WJ_LOG_FATAL("Failed to create compute shader module ");
+		}
+
+
+
+		VkComputePipelineCreateInfo computePipelineInfo{ VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO };
+
+		return {};
+	}
+
 	void VulkanRHIPipelineCache::destroyPipeline(PipelineHandle pipelineHandle, std::uint64_t retireValue)
 	{
 		if (!pipelineIsValid(pipelineHandle))return;

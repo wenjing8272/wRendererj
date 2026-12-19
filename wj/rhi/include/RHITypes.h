@@ -179,24 +179,24 @@ namespace RHI {
 		OpaqueWhite
 	};
 
-	enum class ShaderStage :std::uint32_t
+	enum class ShaderStageFlags :std::uint32_t
 	{
 		None = 0,
 		Vertex = 1u << 0,
 		Fragment = 1u << 1,
 		Compute = 1u << 2
 	};
-	constexpr ShaderStage operator|(ShaderStage a, ShaderStage b)
+	constexpr ShaderStageFlags operator|(ShaderStageFlags a, ShaderStageFlags b)
 	{
-		return static_cast<ShaderStage>(static_cast<std::uint32_t>(a) | static_cast<std::uint32_t>(b));
+		return static_cast<ShaderStageFlags>(static_cast<std::uint32_t>(a) | static_cast<std::uint32_t>(b));
 	}
-	constexpr ShaderStage operator&(ShaderStage a, ShaderStage b)
+	constexpr ShaderStageFlags operator&(ShaderStageFlags a, ShaderStageFlags b)
 	{
-		return static_cast<ShaderStage>(static_cast<std::uint32_t>(a) & static_cast<std::uint32_t>(b));
+		return static_cast<ShaderStageFlags>(static_cast<std::uint32_t>(a) & static_cast<std::uint32_t>(b));
 	}
-	constexpr bool isFlag(ShaderStage value, ShaderStage flag)
+	constexpr bool isFlag(ShaderStageFlags value, ShaderStageFlags flag)
 	{
-		return (value & flag) != ShaderStage::None;
+		return (value & flag) != ShaderStageFlags::None;
 	}
 
 	template<class Tag>
@@ -206,14 +206,19 @@ namespace RHI {
 		std::uint32_t index{ UINT32_MAX };
 		std::uint32_t generation{ UINT32_MAX };
 
-		[[nodiscard]]constexpr bool isNull()const noexcept
+		[[nodiscard]]constexpr bool isValid()const noexcept
 		{
 			return index != inValidValue;
 		}
 
+		[[nodiscard]]constexpr bool isNull()const noexcept
+		{
+			return index == inValidValue;
+		}
+
 		[[nodiscard]] constexpr explicit operator bool () const noexcept
 		{
-			return isNull();
+			return isValid();
 		}
 
 		constexpr bool operator==(const Handle& handle)const noexcept = default;
@@ -225,6 +230,8 @@ namespace RHI {
 	using ShaderHandle = Handle<struct ShaderTag>;
 	using PipelineHandle = Handle<struct PipelineTag>;
 	using SamplerHandle = Handle<struct SamplerTag>;
+	using QueryPoolHandle = Handle<struct QueryPoolTag>;
+	using DescriptorSetHandle = Handle<struct DescriptorSetTag>;
 
 	enum class PipelineType :std::uint8_t
 	{
@@ -232,7 +239,7 @@ namespace RHI {
 		Compute
 	};
 
-	[[deprecated("use InvalidU32")]] inline constexpr std::uint32_t InvalidU32 = UINT32_MAX;
+	inline constexpr std::uint32_t InvalidU32 = UINT32_MAX;
 
 	enum class VertexInputRate : std::uint8_t { PerVertex, PerInstance };
 
@@ -264,14 +271,14 @@ namespace RHI {
 
 	struct PushConstantRange
 	{
-		ShaderStage   stages = ShaderStage::None;   // 必须显式指定
+		ShaderStageFlags   stages = ShaderStageFlags::None;   // 必须显式指定
 		std::uint32_t offset = 0;
 		std::uint32_t size = 0;
 
 		// 只检查和设备无关的规则；设备上限在创建 Pipeline Layout 时检查
 		[[nodiscard]] constexpr bool isValid() const noexcept
 		{
-			return stages != ShaderStage::None
+			return stages != ShaderStageFlags::None
 				&& size > 0
 				&& offset % 4 == 0
 				&& size % 4 == 0;
@@ -281,10 +288,6 @@ namespace RHI {
 		{
 			return std::uint64_t(offset) + size;   // 用 64 位避免溢出
 		}
-	};
-	enum class IndexType {
-		U32,
-		U16
 	};
 
 	enum class PrimitiveTopology
@@ -371,15 +374,22 @@ namespace RHI {
 		Error
 	};
 
-	struct ColorAttachment
-	{
-		Format format{ Format::B8G8R8A8_SRGB };
-		bool blendEnable{ false };
+	enum class IndexType {
+		U32,
+		U16
 	};
 
-	struct DepthAttachment
-	{
-		Format format{ Format::D32_SFloat };
+	enum class LoadOp {
+		Load,
+		Clear,
+		DontCare,
+		None
+	};
+
+	enum class StoreOp {
+		Store,
+		DontCare,
+		None
 	};
 
 	struct ColorClearValue
@@ -388,132 +398,63 @@ namespace RHI {
 		float color[4] = { 0.0f,0.0f,0.0f,1.0f };
 	};
 
-	struct DepthClearValue
-	{
-		float depth = 1.0f;
+	struct ColorAttachment {
+		TextureHandle texture;
+		LoadOp  loadOp = LoadOp::Clear;
+		StoreOp storeOp = StoreOp::Store;
+		ColorClearValue clearValue{};
+		uint32_t mipLevel = 0;
+		uint32_t arrayLayer = 0;
 	};
 
-	enum class AttachmentLoadOp {
-		Load,
-		Clear,
-		DontCare,
-		None
+	struct DepthAttachment {
+		TextureHandle texture;               // 无效句柄表示不使用深度
+		LoadOp  loadOp = LoadOp::Clear;
+		StoreOp storeOp = StoreOp::Store;
+		float    clearDepth = 1.0f;
+		uint32_t clearStencil = 0;
 	};
 
-	enum class AttachmentStoreOp {
-		Store,
-		DontCare,
-		None
+
+	struct RenderingInfo {
+		static constexpr std::uint32_t MaxColorAttachments = 8;
+		ColorAttachment colors[MaxColorAttachments];
+		std::uint32_t        colorCount = 0;
+		DepthAttachment depth;
+		Area2D          renderArea;
 	};
 
-	struct ColorRenderingAttachment
-	{
-		TextureHandle attachment{};
-		ColorClearValue clearValue{ 1.0f,1.0f,1.0f,1.0f };
-		AttachmentLoadOp loadOp{ AttachmentLoadOp::Load };
-		AttachmentStoreOp StoreOp{ AttachmentStoreOp::Store };
+	// 与图形 API 无关的资源状态
+	enum class ResourceState : uint32_t {
+		Undefined, 
+		RenderTarget, 
+		DepthWrite, 
+		DepthRead,
+		ShaderRead, 
+		UnorderedAccess, 
+		CopySrc, 
+		CopyDst,
+		IndirectArgs, 
+		Present
 	};
 
-	struct DepthRenderingAttachment
-	{
-		TextureHandle attachment{};
-		DepthClearValue clearValue{ 1.0f };
-		AttachmentLoadOp loadOp{ AttachmentLoadOp::Load };
-		AttachmentStoreOp StoreOp{ AttachmentStoreOp::Store };
+	struct SubresourceRange {
+		std::uint32_t baseMip = 0;
+		std::uint32_t mipCount = ~0u;
+		std::uint32_t baseLayer = 0;
+		std::uint32_t layerCount = ~0u;
 	};
 
-	struct RenderTarget {
-		ColorRenderingAttachment colorAttachment;
-		DepthRenderingAttachment depthAttachment;
+	struct TextureBarrier {
+		TextureHandle    texture;
+		ResourceState    before;
+		ResourceState    after;
+		SubresourceRange range{};
 	};
 
-	enum class PipelineStage :std::uint32_t
-	{
-		None = 0,
-		VertexInput = 1u << 0,
-		VertexShader = 1u << 1,
-		FragmentShader = 1u << 2,
-		EarlyFragmentTests = 1u << 3,
-		LateFragmentTests = 1u << 4,
-		ColorAttachmentOutput = 1u << 5,
-		Transfer = 1u << 6,
-		ComputeShader = 1u << 7,
-		AllGraphics = 1u << 8,
-		AllCommands = 1u << 9
-	};
-	constexpr PipelineStage operator|(PipelineStage a, PipelineStage b)
-	{
-		return static_cast<PipelineStage>(static_cast<std::uint32_t>(a) | static_cast<std::uint32_t>(b));
-	}
-	constexpr PipelineStage operator&(PipelineStage a, PipelineStage b)
-	{
-		return static_cast<PipelineStage>(static_cast<std::uint32_t>(a) & static_cast<std::uint32_t>(b));
-	}
-	constexpr bool isFlag(PipelineStage value, PipelineStage flag)
-	{
-		return (value & flag) != PipelineStage::None;
-	}
-
-	enum class AccessMask :std::uint32_t
-	{
-		None = 0,
-		TransferRead = 1u << 0,
-		TransferWrite = 1u << 1,
-		ShaderRead = 1u << 2,
-		ShaderWrite = 1u << 3,
-		ColorAttachmentRead = 1u << 4,
-		ColorAttachmentWrite = 1u << 5,
-		DepthStencilAttachmentRead = 1u << 6,
-		DepthStencilAttachmentWrite = 1u << 7
-	};
-	constexpr AccessMask operator|(AccessMask a, AccessMask b)
-	{
-		return static_cast<AccessMask>(static_cast<std::uint32_t>(a) | static_cast<std::uint32_t>(b));
-	}
-	constexpr AccessMask operator&(AccessMask a, AccessMask b)
-	{
-		return static_cast<AccessMask>(static_cast<std::uint32_t>(a) & static_cast<std::uint32_t>(b));
-	}
-	constexpr bool isFlag(AccessMask value, AccessMask flag)
-	{
-		return (value & flag) != AccessMask::None;
-	}
-
-	enum class ImageLayout {
-		Undefined,
-		General,
-		ColorAttachmentOptimal,
-		DepthAttachmentOptimal,
-		ShaderReadOnlyOptimal,
-		TransferSrcOptimal,
-		TransferDstOptimal,
-		PresentSrc
-	};
-
-	enum class QueueFamily {
-		Graphics,
-		Compute,
-		Transfer,
-		None
-	};
-
-	struct ImageSubresourceRange {
-		std::uint32_t       baseMipLevel = 0;
-		std::uint32_t       levelCount = 1;
-		std::uint32_t       baseArrayLayer = 0;
-		std::uint32_t       layerCount = 1;
-		AspectFlags			aspectMask = AspectFlags::Color;
-	};
-
-	struct MemoryBarrier {
-		PipelineStage srcPipelineStage{ PipelineStage::None };
-		PipelineStage dstPipelineStage{ PipelineStage::None };
-		AccessMask	  srcAccessMask{ AccessMask::None };
-		AccessMask	  dstAccessMask{ AccessMask::None };
-		ImageLayout   srcLayout{ ImageLayout::Undefined };
-		ImageLayout   dstLayout{ ImageLayout::Undefined };
-		QueueFamily   srcQueueFamily{ QueueFamily::None };
-		QueueFamily   dstQueueFamily{ QueueFamily::None };
-		ImageSubresourceRange subresourceRange;
+	struct BufferBarrier {
+		BufferHandle  buffer;
+		ResourceState before;
+		ResourceState after;
 	};
 }

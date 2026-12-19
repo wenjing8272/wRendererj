@@ -90,8 +90,16 @@ namespace RHI {
 		bool depthBiasEnable{ false };
 		SampleCount sampleCount{ SampleCount::e1 };
 		const std::vector<DynamicState> dynamicStates;
-		ColorAttachment colorAttachment{};
-		DepthAttachment depthAttachment{};
+		Format colorFormat{ Format::B8G8R8A8_SRGB };
+		bool isBlend{ true };
+		Format depthFormat{ Format::D32_SFloat };
 		const char* debugName = "graphicsPipeline";
+	};
+
+	struct ComputePipeline {
+		const char* vertexName = "vertMain";
+		const char* fragmentName = "fragMain";
+		std::filesystem::path shaderFile = "";
+		const char* debugName = "";
 	};
 }

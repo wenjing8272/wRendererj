@@ -111,7 +111,7 @@ namespace RHI::Vulkan {
 			}
 			DebugName::set(descriptorPool, "descriptorPool");
 
-			pushRange.stageFlags = userToVK(inPushConstantRange.stage);
+			pushRange.stageFlags = userToVK(inPushConstantRange.stages);
 			pushRange.offset = inPushConstantRange.offset;
 			pushRange.size = inPushConstantRange.size;
 

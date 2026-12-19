@@ -69,20 +69,126 @@ namespace RHI::Vulkan {
 		return result;
 	}
 
-	VkPipelineStageFlags2 userToVK(PipelineStage stage)
+	VkImageLayout userToVKImageLayout(ResourceState state)
 	{
-		VkPipelineStageFlags2 result{};
-		if (isFlag(stage, PipelineStage::VertexInput))result |= VK_PIPELINE_STAGE_2_VERTEX_INPUT_BIT;
-		if (isFlag(stage, PipelineStage::VertexShader))result |= VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT;
-		if (isFlag(stage, PipelineStage::FragmentShader))result |= VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
-		if (isFlag(stage, PipelineStage::EarlyFragmentTests))result |= VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT;
-		if (isFlag(stage, PipelineStage::LateFragmentTests))result |= VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
-		if (isFlag(stage, PipelineStage::ColorAttachmentOutput))result |= VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
-		if (isFlag(stage, PipelineStage::Transfer))result |= VK_PIPELINE_STAGE_2_TRANSFER_BIT;
-		if (isFlag(stage, PipelineStage::ComputeShader))result |= VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-		if (isFlag(stage, PipelineStage::AllGraphics))result |= VK_PIPELINE_STAGE_2_ALL_GRAPHICS_BIT;
-		if (isFlag(stage, PipelineStage::AllCommands))result |= VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
-		return result;
+		switch (state)
+		{
+		case ResourceState::Undefined:
+			return VK_IMAGE_LAYOUT_UNDEFINED;
+		case ResourceState::RenderTarget:
+			return VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+		case ResourceState::DepthWrite:
+			return VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
+		case ResourceState::DepthRead:
+			return VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL;
+		case ResourceState::ShaderRead:
+			return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+		case ResourceState::UnorderedAccess:
+			return VK_IMAGE_LAYOUT_GENERAL;
+		case ResourceState::CopySrc:
+			return VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+		case ResourceState::CopyDst:
+			return VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+		case ResourceState::IndirectArgs:
+			WJ_LOG_ERROR("image layout: IndirectArgs is not an image state");
+			return VK_IMAGE_LAYOUT_UNDEFINED;
+		case ResourceState::Present:
+			return VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+		default:
+			WJ_LOG_ERROR("image layout use default: undefined");
+			return VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+		}
+	}
+
+	VkPipelineStageFlags2 userToVKPipelineStage(ResourceState state)
+	{
+		switch (state)
+		{
+		case ResourceState::Undefined:
+			return VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+		case ResourceState::RenderTarget:
+			return VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+		case ResourceState::DepthWrite:
+		case ResourceState::DepthRead:
+			return VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+		case ResourceState::ShaderRead:
+		case ResourceState::UnorderedAccess:
+			return VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+		case ResourceState::CopySrc:
+		case ResourceState::CopyDst:
+			return VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+		case ResourceState::IndirectArgs:
+			return VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
+		case ResourceState::Present:
+			return VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+		default:
+			WJ_LOG_ERROR("pipeline stage use default: none");
+			return VK_PIPELINE_STAGE_2_NONE;
+		}
+	}
+
+	VkAccessFlags2 userToVKAccessMask(ResourceState state)
+	{
+		switch (state)
+		{
+		case ResourceState::Undefined:
+			return VK_ACCESS_2_NONE;
+		case ResourceState::RenderTarget:
+			return VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+		case ResourceState::DepthWrite:
+			return VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+		case ResourceState::DepthRead:
+			return VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+		case ResourceState::ShaderRead:
+			return VK_ACCESS_2_SHADER_READ_BIT;
+		case ResourceState::UnorderedAccess:
+			return VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
+		case ResourceState::CopySrc:
+			return VK_ACCESS_2_TRANSFER_READ_BIT;
+		case ResourceState::CopyDst:
+			return VK_ACCESS_2_TRANSFER_WRITE_BIT;
+		case ResourceState::IndirectArgs:
+			return VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT;
+		case ResourceState::Present:
+			return VK_ACCESS_2_NONE;
+		default:
+			WJ_LOG_ERROR("access mask use default: none");
+			return VK_ACCESS_2_NONE;
+		}
+	}
+
+	VkAttachmentLoadOp userToVK(LoadOp loadOp)
+	{
+		switch (loadOp)
+		{
+		case LoadOp::Load:
+			return VK_ATTACHMENT_LOAD_OP_LOAD;
+		case LoadOp::Clear:
+			return VK_ATTACHMENT_LOAD_OP_CLEAR;
+		case LoadOp::DontCare:
+			return VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+		case LoadOp::None:
+			return VK_ATTACHMENT_LOAD_OP_NONE;
+		default:
+			WJ_LOG_ERROR("load op use default: load");
+			return VK_ATTACHMENT_LOAD_OP_LOAD;
+		}
+	}
+
+	VkAttachmentStoreOp userToVK(StoreOp storeOp)
+	{
+		switch (storeOp)
+		{
+		case StoreOp::Store:
+			return VK_ATTACHMENT_STORE_OP_STORE;
+		case StoreOp::DontCare:
+			return VK_ATTACHMENT_STORE_OP_DONT_CARE;
+		case StoreOp::None:
+			return VK_ATTACHMENT_STORE_OP_NONE;
+		default:
+			WJ_LOG_ERROR("store op use default: store");
+			return VK_ATTACHMENT_STORE_OP_STORE;
+		}
 	}
 
 	VkVertexInputRate userToVK(VertexInputRate inputRate)
@@ -99,52 +205,12 @@ namespace RHI::Vulkan {
 		}
 	}
 
-	VkAccessFlags2 userToVK(AccessMask accessMask)
-	{
-		VkAccessFlags2 result{};
-		if (isFlag(accessMask, AccessMask::TransferRead))result |= VK_ACCESS_2_TRANSFER_READ_BIT;
-		if (isFlag(accessMask, AccessMask::TransferWrite))result |= VK_ACCESS_2_TRANSFER_WRITE_BIT;
-		if (isFlag(accessMask, AccessMask::ShaderRead))result |= VK_ACCESS_2_SHADER_READ_BIT;
-		if (isFlag(accessMask, AccessMask::ShaderWrite))result |= VK_ACCESS_2_SHADER_WRITE_BIT;
-		if (isFlag(accessMask, AccessMask::ColorAttachmentRead))result |= VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT;
-		if (isFlag(accessMask, AccessMask::ColorAttachmentWrite))result |= VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
-		if (isFlag(accessMask, AccessMask::DepthStencilAttachmentRead))result |= VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
-		if (isFlag(accessMask, AccessMask::DepthStencilAttachmentWrite))result |= VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-		return result;
-	}
-
-	VkImageLayout userToVK(ImageLayout layout)
-	{
-		switch (layout)
-		{
-		case ImageLayout::Undefined:
-			return VK_IMAGE_LAYOUT_UNDEFINED;
-		case ImageLayout::General:
-			return VK_IMAGE_LAYOUT_GENERAL;
-		case ImageLayout::ColorAttachmentOptimal:
-			return VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-		case ImageLayout::DepthAttachmentOptimal:
-			return VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL;
-		case ImageLayout::ShaderReadOnlyOptimal:
-			return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-		case ImageLayout::TransferSrcOptimal:
-			return VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
-		case ImageLayout::TransferDstOptimal:
-			return VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-		case ImageLayout::PresentSrc:
-			return VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-		default:
-			WJ_LOG_ERROR("image layout use default: undefined");
-			return VK_IMAGE_LAYOUT_UNDEFINED;
-		}
-	}
-
-	VkShaderStageFlags userToVK(ShaderStage shaderStage)
+	VkShaderStageFlags userToVK(ShaderStageFlags shaderStage)
 	{
 		VkShaderStageFlags result{};
-		if (isFlag(shaderStage, ShaderStage::Vertex))result |= VK_SHADER_STAGE_VERTEX_BIT;
-		if (isFlag(shaderStage, ShaderStage::Fragment))result |= VK_SHADER_STAGE_FRAGMENT_BIT;
-		if (isFlag(shaderStage, ShaderStage::Compute))result |= VK_SHADER_STAGE_COMPUTE_BIT;
+		if (isFlag(shaderStage, ShaderStageFlags::Vertex))result |= VK_SHADER_STAGE_VERTEX_BIT;
+		if (isFlag(shaderStage, ShaderStageFlags::Fragment))result |= VK_SHADER_STAGE_FRAGMENT_BIT;
+		if (isFlag(shaderStage, ShaderStageFlags::Compute))result |= VK_SHADER_STAGE_COMPUTE_BIT;
 		return result;
 	}
 
